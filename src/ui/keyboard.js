@@ -21,7 +21,7 @@ const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDow
 /**
  * @param {object} options
  * @param {HTMLElement} options.boardElement
- * @param {HTMLElement} options.announcer an `aria-live` region
+ * @param {(text: string) => void} options.announce speaks to screen readers
  * @param {ReturnType<typeof import('./board.js').createBoard>} options.board
  * @param {ReturnType<typeof import('./drag.js').createDragController>} options.drag
  * @param {() => GameState} options.getState
@@ -29,7 +29,7 @@ const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDow
  *   during the win cascade or with a menu open
  */
 export function createKeyboardController(options) {
-  const { boardElement, announcer, board, drag, getState, isBlocked } = options
+  const { boardElement, board, drag, getState, isBlocked } = options
 
   /** @type {Cursor} */
   let cursor = cursorOn(getState(), 't0')
@@ -67,7 +67,7 @@ export function createKeyboardController(options) {
   }
 
   function announce() {
-    announcer.textContent = describe()
+    options.announce(describe())
   }
 
   function show() {

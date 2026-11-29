@@ -35,6 +35,7 @@ import { CARD_BACKS, DECKS } from './assets.js'
 import { createBoard } from './board.js'
 import { createDragController } from './drag.js'
 import { createKeyboardController } from './keyboard.js'
+import { createAnnouncer } from './announce.js'
 import { confirmDialog, field, fieldset, showDialog, showMessage } from './dialogs.js'
 import { columnProfile, computeLayout } from './layout.js'
 import { createMenuBar } from './menu.js'
@@ -85,6 +86,8 @@ export function createApp() {
     message: elements.message,
   })
   const cascade = createCascade(elements.cascade, elements.board)
+  const announce = createAnnouncer(elements.announcer)
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   /** @type {GameState} */
   let state = restoreOrDeal()
@@ -234,7 +237,9 @@ export function createApp() {
   /** @returns {Promise<void>} resolves when the cascade has run its course */
   function playCascade() {
     const layout = board.layout
-    if (!layout) return Promise.resolve()
+    // Cards flying and bouncing across the whole board is exactly the motion this setting asks
+    // to be spared; the cards stay on their foundations and the deal-again dialog comes up.
+    if (!layout || reducedMotion.matches) return Promise.resolve()
 
     /** @type {{ image: HTMLImageElement, x: number, y: number }[]} */
     const cards = []
@@ -271,6 +276,7 @@ export function createApp() {
 
   function startAutoFinish() {
     if (autoFinish !== null) return
+    announce('Playing out the remaining cards')
     const context = { idle: 0 }
     autoFinish = window.setInterval(() => {
       if (!autoFinishStep(state, context)) {
@@ -360,6 +366,7 @@ export function createApp() {
     if (cascade.running) return
     stopAutoFinish()
     if (!undo(state)) return
+    announce('Move undone')
     // Taking a winning move back puts the game back in play, cascade and all.
     if (state.status === 'playing') celebrated = false
     // Let the player stay where they undid to; their next move hands control back.
@@ -621,7 +628,7 @@ export function createApp() {
 
   keys = createKeyboardController({
     boardElement: elements.board,
-    announcer: elements.announcer,
+    announce,
     board,
     drag,
     getState: () => state,

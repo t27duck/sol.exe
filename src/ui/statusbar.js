@@ -29,9 +29,14 @@ export function createStatusBar(elements) {
       elements.root.hidden = !visible
     },
 
-    /** @param {string} text */
+    /**
+     * The message cell is a live region, so it is only touched when the words change: apply()
+     * sets it after every move, and a screen reader would otherwise repeat "No more moves" each
+     * time.
+     * @param {string} text
+     */
     setMessage(text) {
-      elements.message.textContent = text
+      if (elements.message.textContent !== text) elements.message.textContent = text
     },
 
     /**

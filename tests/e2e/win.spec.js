@@ -227,3 +227,22 @@ test('Escape stops the cascade and leaves the deal-again dialog up', async ({ pa
   await expect(page.locator('#board')).not.toHaveClass(/board--cascading/)
   await expect(page.locator('dialog[open]')).toContainText('You win')
 })
+
+test('with reduced motion the win skips the cascade', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.locator('.card')).toHaveCount(52)
+
+  await nearlyWon(page)
+  await expect(page.locator('dialog[open]')).toContainText('You win', { timeout: 5000 })
+  await expect(page.locator('#board')).not.toHaveClass(/board--cascading/)
+  expect((await gameState(page)).foundations.flat()).toHaveLength(52)
+})
+
+test('the win is announced to screen readers', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.card')).toHaveCount(52)
+
+  await nearlyWon(page)
+  await expect(page.getByRole('status')).toHaveText('You win!', { timeout: 5000 })
+})

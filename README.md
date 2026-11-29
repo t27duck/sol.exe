@@ -102,7 +102,8 @@ the history if the derivation is ever wanted: `git log --diff-filter=D -- script
 
 The cursor appears at the first key press and goes away when the board is clicked or tapped.
 Mouse and keyboard share one selection, so cards picked up with one can be put down with the
-other. Every move is read out to screen readers.
+other. Every move is read out to screen readers, along with undo, the game finishing itself and
+the win. With the system's reduced-motion setting on, a win skips the bouncing-card cascade.
 
 Once no face-down cards remain, the game plays the rest out for you.
 

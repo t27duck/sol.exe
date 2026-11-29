@@ -151,3 +151,10 @@ test('Alt on its own opens the menu, but not as part of a shortcut', async ({ pa
   await press(page, 'Alt')
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
+
+test('undo is announced', async ({ page }) => {
+  await press(page, 'ArrowUp', 2) // onto the stock
+  await press(page, ' ')
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('#announcer')).toHaveText('Move undone')
+})
