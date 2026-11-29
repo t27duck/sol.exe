@@ -89,6 +89,21 @@ the history if the derivation is ever wanted: `git log --diff-filter=D -- script
 - Click the deck to turn cards; click the empty deck to turn the waste back over.
 - `F2` deals a new game, `Ctrl+Z` takes a move back.
 
+### Keyboard
+
+- **Arrow keys** move a cursor around the board. Left and right step along a row; up and down
+  switch between the top row and the columns, and inside a column reach up through the face-up
+  cards to choose how many to pick up.
+- **Space** or **Enter** picks up the cards under the cursor and puts them down again, or turns
+  the deck.
+- **F** sends the card under the cursor to a foundation.
+- **Escape** puts picked-up cards back.
+- **F10** or **Alt** opens the menus; the arrow keys walk them and Escape returns to the board.
+
+The cursor appears at the first key press and goes away when the board is clicked or tapped.
+Mouse and keyboard share one selection, so cards picked up with one can be put down with the
+other. Every move is read out to screen readers.
+
 Once no face-down cards remain, the game plays the rest out for you.
 
 ### Menus

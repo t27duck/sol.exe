@@ -34,6 +34,7 @@ import {
 import { CARD_BACKS, DECKS } from './assets.js'
 import { createBoard } from './board.js'
 import { createDragController } from './drag.js'
+import { createKeyboardController } from './keyboard.js'
 import { confirmDialog, field, fieldset, showDialog, showMessage } from './dialogs.js'
 import { columnProfile, computeLayout } from './layout.js'
 import { createMenuBar } from './menu.js'
@@ -70,6 +71,7 @@ export function createApp() {
     score: /** @type {HTMLElement} */ (document.getElementById('status-score')),
     time: /** @type {HTMLElement} */ (document.getElementById('status-time')),
     message: /** @type {HTMLElement} */ (document.getElementById('status-message')),
+    announcer: /** @type {HTMLElement} */ (document.getElementById('announcer')),
   }
 
   let settings = loadSettings()
@@ -142,6 +144,7 @@ export function createApp() {
       return canTake(state, pileId, count)
     })
     status.update(state, settings, stats.vegasTotal)
+    keys?.sync()
 
     if (instant) {
       // Flush the new positions before transitions come back, or they animate after all.
@@ -327,6 +330,7 @@ export function createApp() {
       timed: settings.timed,
     })
     drag.clearSelection()
+    keys?.reset()
     clearGame()
     apply()
   }
@@ -347,6 +351,10 @@ export function createApp() {
     onChange: apply,
     isBlocked: () => cascade.running,
   })
+
+  /** Assigned once the menu bar exists, which it needs to know about. */
+  /** @type {ReturnType<typeof createKeyboardController>|undefined} */
+  let keys
 
   function undoMove() {
     if (cascade.running) return
@@ -589,7 +597,7 @@ export function createApp() {
 
   // --- menus and keys --------------------------------------------------------------------
 
-  createMenuBar(elements.menubar, [
+  const menus = createMenuBar(elements.menubar, [
     {
       id: 'game',
       label: 'Game',
@@ -610,6 +618,15 @@ export function createApp() {
       items: () => [{ label: 'About Solitaire…', action: openAbout }],
     },
   ])
+
+  keys = createKeyboardController({
+    boardElement: elements.board,
+    announcer: elements.announcer,
+    board,
+    drag,
+    getState: () => state,
+    isBlocked: () => cascade.running || menus.isOpen,
+  })
 
   /** @type {string[]} the most recent keys, as long as the Konami code */
   const recentKeys = []

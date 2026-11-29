@@ -26,10 +26,15 @@
 
       <nav class="menubar" id="menubar" role="menubar" aria-label="Main menu"></nav>
 
-      <main class="board" id="board" role="application" aria-label="Solitaire board" tabindex="-1">
+      <main class="board" id="board" role="application" aria-label="Solitaire board" aria-describedby="board-help" tabindex="0">
         <div class="board__piles" id="piles"></div>
         <div class="board__cards" id="cards"></div>
         <canvas class="board__cascade" id="cascade" aria-hidden="true"></canvas>
+        <p class="visually-hidden" id="board-help">
+          Arrow keys move between cards. Space or Enter picks cards up and puts them down, or turns
+          the stock. F sends a card to a foundation. Escape puts the cards back. F10 opens the menu.
+        </p>
+        <div class="visually-hidden" id="announcer" aria-live="polite"></div>
       </main>
 
       <div class="statusbar" id="statusbar">

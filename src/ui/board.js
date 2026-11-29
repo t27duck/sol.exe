@@ -34,6 +34,11 @@ const PILE_LABELS = {
   f3: 'Foundation 4',
 }
 
+/** @param {string} pileId @returns {string} what a pile is called out loud */
+export function pileLabel(pileId) {
+  return PILE_LABELS[pileId] ?? `Column ${Number(pileId.slice(1)) + 1}`
+}
+
 /**
  * @param {{ board: HTMLElement, piles: HTMLElement, cards: HTMLElement }} elements
  */
@@ -47,7 +52,7 @@ export function createBoard(elements) {
     const pile = document.createElement('div')
     pile.className = `pile pile--${id[0] === 't' ? 'tableau' : id[0] === 'f' ? 'foundation' : id}`
     pile.dataset.pile = id
-    pile.setAttribute('aria-label', PILE_LABELS[id] ?? `Column ${Number(id.slice(1)) + 1}`)
+    pile.setAttribute('aria-label', pileLabel(id))
     pileElements.set(id, pile)
     elements.piles.append(pile)
   }
@@ -226,6 +231,17 @@ export function createBoard(elements) {
         element.style.zIndex = ''
         element.dataset.dropped = ''
       }
+    },
+
+    /**
+     * Rings the keyboard cursor: a card, or an empty pile's outline. `null` hides it.
+     * @param {{ card: string } | { pile: string } | null} target
+     */
+    setCursor(target) {
+      const card = target && 'card' in target ? target.card : null
+      const pile = target && 'pile' in target ? target.pile : null
+      for (const [id, element] of cardElements) element.classList.toggle('card--cursor', id === card)
+      for (const [id, element] of pileElements) element.classList.toggle('pile--cursor', id === pile)
     },
 
     /** @param {string[]} cardIds */

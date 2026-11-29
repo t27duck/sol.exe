@@ -1,6 +1,6 @@
 /**
  * The Windows menu bar: Game and Help, with drop-downs that open on click and behave for the
- * keyboard as well as the mouse.
+ * keyboard as well as the mouse. F10, or Alt on its own, opens the first menu from the keyboard.
  */
 
 /**
@@ -29,6 +29,13 @@ export function createMenuBar(bar, menus) {
   let openList = null
   /** @type {HTMLButtonElement|null} */
   let openButton = null
+  /** @type {Menu|null} */
+  let openMenu = null
+  /**
+   * Where focus was before the keyboard opened a menu, so Escape can hand it back.
+   * @type {HTMLElement|null}
+   */
+  let returnFocus = null
 
   /** @type {Map<string, HTMLButtonElement>} */
   const buttons = new Map()
@@ -38,6 +45,40 @@ export function createMenuBar(bar, menus) {
     openButton?.setAttribute('aria-expanded', 'false')
     openList = null
     openButton = null
+    openMenu = null
+    returnFocus = null
+  }
+
+  /** Closes the menu and puts focus back where it was before the keyboard opened it. */
+  function dismiss() {
+    const back = returnFocus ?? openButton
+    returnFocus = null
+    close()
+    back?.focus()
+  }
+
+  /** @param {Element|null} list */
+  function focusFirst(list) {
+    /** @type {HTMLElement|null} */ (list?.querySelector('button:not(:disabled)') ?? null)?.focus()
+  }
+
+  /**
+   * Opens a menu from the keyboard, with its first item focused.
+   * @param {number} index
+   */
+  function openFromKeyboard(index) {
+    const menu = menus[(index + menus.length) % menus.length]
+    const button = buttons.get(menu.id)
+    if (!button) return
+    const active = document.activeElement
+    const back = openList
+      ? returnFocus
+      : active instanceof HTMLElement && active !== document.body
+        ? active
+        : null
+    open(menu, button)
+    returnFocus = back
+    focusFirst(openList)
   }
 
   /**
@@ -103,6 +144,7 @@ export function createMenuBar(bar, menus) {
     button.setAttribute('aria-expanded', 'true')
     openList = list
     openButton = button
+    openMenu = menu
   }
 
   for (const menu of menus) {
@@ -138,12 +180,31 @@ export function createMenuBar(bar, menus) {
     if (!openList.contains(target) && !bar.contains(target)) close()
   })
 
+  /** Whether Alt has been pressed on its own, which opens the menu bar when it is let go. */
+  let altAlone = false
+
   document.addEventListener('keydown', (event) => {
+    altAlone = event.key === 'Alt' && !event.repeat
+    if (event.defaultPrevented) return
+
+    if (event.key === 'F10' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault()
+      if (openList) dismiss()
+      else if (!document.querySelector('dialog[open]')) openFromKeyboard(0)
+      return
+    }
+
     if (!openList) return
 
     if (event.key === 'Escape') {
-      openButton?.focus()
-      close()
+      dismiss()
+      event.preventDefault()
+      return
+    }
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const current = menus.indexOf(/** @type {Menu} */ (openMenu))
+      openFromKeyboard(current + (event.key === 'ArrowRight' ? 1 : -1))
       event.preventDefault()
       return
     }
@@ -160,5 +221,25 @@ export function createMenuBar(bar, menus) {
     }
   })
 
-  return { close }
+  document.addEventListener('keyup', (event) => {
+    if (event.key !== 'Alt' || !altAlone) return
+    altAlone = false
+    if (document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    if (openList) dismiss()
+    else openFromKeyboard(0)
+  })
+
+  // Alt-Tabbing away leaves a lone Alt behind that must not open the menu on the way back.
+  window.addEventListener('blur', () => {
+    altAlone = false
+  })
+
+  return {
+    close,
+    /** @returns {boolean} whether a drop-down is showing */
+    get isOpen() {
+      return openList !== null
+    },
+  }
 }

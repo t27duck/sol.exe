@@ -4,7 +4,8 @@
  * One Pointer Events path serves mouse, touch and pen. On top of dragging there are the two
  * shortcuts the original had -- double-click and right-click send a card home -- plus
  * tap-to-select then tap-to-place, which is what makes the game comfortable on a phone and
- * usable without a steady hand.
+ * usable without a steady hand. The keyboard drives the same selection through `activate`, so
+ * cards picked up one way can be put down the other.
  */
 import { canMove, canTake, getPile, pileKind } from '../engine/game.js'
 
@@ -102,8 +103,7 @@ export function createDragController(options) {
     if (options.isBlocked()) return
 
     if (overStock(pointAt(event))) {
-      onDraw()
-      finish()
+      activate('stock', -1)
       return
     }
 
@@ -122,7 +122,7 @@ export function createDragController(options) {
 
     // An empty or covered pile is only ever a destination.
     if (!cardElement) {
-      if (!dropSelectionOn(pileId)) clearSelection()
+      activate(pileId, -1)
       return
     }
 
@@ -132,7 +132,7 @@ export function createDragController(options) {
 
     if (!canTake(state, pileId, count)) {
       // Tapping a buried card still means "put the selection here" if that is legal.
-      if (!dropSelectionOn(pileId)) clearSelection()
+      activate(pileId, index)
       return
     }
 
@@ -268,15 +268,52 @@ export function createDragController(options) {
     }
     lastTap = { card: topCard, at: now }
 
-    if (selection && selection.from !== active.from && dropSelectionOn(active.from)) return
+    activate(active.from, active.index)
+  }
 
-    if (selection && selection.from === active.from && selection.index === active.index) {
+  /**
+   * A tap or a keypress on a card, or on an empty pile (`index` -1): turns the stock, places the
+   * selection there if it can go, or else picks up the run from that card.
+   * @param {string} pileId
+   * @param {number} index
+   */
+  function activate(pileId, index) {
+    if (pileId === 'stock') {
+      onDraw()
+      finish()
+      return
+    }
+
+    const state = getState()
+    const length = getPile(state, pileId).length
+    const takeable = index >= 0 && index < length && canTake(state, pileId, length - index)
+
+    if (!takeable) {
+      if (!dropSelectionOn(pileId)) clearSelection()
+      return
+    }
+
+    if (selection && selection.from !== pileId && dropSelectionOn(pileId)) return
+
+    if (selection && selection.from === pileId && selection.index === index) {
       clearSelection()
       return
     }
 
-    selection = { from: active.from, index: active.index, cards: active.cards }
-    board.setSelection(active.cards)
+    selection = { from: pileId, index, cards: runFrom(pileId, index) }
+    board.setSelection(selection.cards)
+  }
+
+  /**
+   * Sends a pile's top card to a foundation, if one will take it.
+   * @param {string} pileId
+   * @returns {boolean} whether it went
+   */
+  function sendHome(pileId) {
+    if (pileKind(pileId) === 'stock') return false
+    if (!onSendToFoundation(pileId)) return false
+    finish()
+    return true
   }
 
   /** @param {MouseEvent} event */
@@ -288,11 +325,11 @@ export function createDragController(options) {
       /** @type {HTMLElement} */ (event.target).closest('.card')
     )
     const pileId = cardElement?.dataset.pile
-    if (!pileId || pileKind(pileId) === 'stock') return
+    if (!pileId) return
 
     const pile = getPile(getState(), pileId)
     if (Number(cardElement?.dataset.index) !== pile.length - 1) return
-    if (onSendToFoundation(pileId)) finish()
+    sendHome(pileId)
   }
 
   function onPointerCancel() {
@@ -311,7 +348,13 @@ export function createDragController(options) {
   boardElement.addEventListener('contextmenu', onContextMenu)
 
   return {
+    activate,
+    sendHome,
     clearSelection,
+    /** @returns {Readonly<typeof selection>} the cards picked up and waiting to be placed */
+    get selection() {
+      return selection
+    },
     /** @returns {boolean} whether a drag is in progress */
     get dragging() {
       return Boolean(gesture?.moved)
