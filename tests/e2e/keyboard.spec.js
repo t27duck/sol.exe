@@ -158,3 +158,40 @@ test('undo is announced', async ({ page }) => {
   await page.keyboard.press('Control+z')
   await expect(page.locator('#announcer')).toHaveText('Move undone')
 })
+
+test('the cursor is drawn over the cards, around the whole run it would pick up', async ({ page }) => {
+  // Turn the top three cards of the last column face up, so there is a run to reach into.
+  const run = await page.evaluate(() => {
+    const { state, refresh } = globalThis.solitaire
+    const column = state.tableau[6]
+    column.forEach((card, index) => (card.faceUp = index >= 4))
+    refresh()
+    return column.slice(4).map((card) => card.id)
+  })
+
+  await press(page, 'ArrowLeft') // out, on the first column
+  await press(page, 'ArrowLeft') // round to the last
+  await press(page, 'ArrowUp', 2)
+  await expect(cursor(page)).toHaveAttribute('data-card', run[0])
+  await page.waitForTimeout(250) // let the ring finish sliding
+
+  const ring = await boxOf(page, '.board__cursor')
+  const first = await boxOf(page, `.card[data-card="${run[0]}"]`)
+  const last = await boxOf(page, `.card[data-card="${run[2]}"]`)
+  expect(Math.abs(ring.y - first.y)).toBeLessThan(1)
+  expect(Math.abs(ring.y + ring.height - (last.y + last.height))).toBeLessThan(1)
+
+  // It stacks above the cards covering the one it starts from.
+  const stacking = await page.evaluate((ids) => {
+    const z = (element) => Number(getComputedStyle(element).zIndex)
+    const ring = /** @type {Element} */ (document.querySelector('.board__cursor'))
+    const cards = ids.map((id) => /** @type {Element} */ (document.querySelector(`[data-card="${id}"]`)))
+    return { ring: z(ring), cards: Math.max(...cards.map(z)) }
+  }, run)
+  expect(stacking.ring).toBeGreaterThan(stacking.cards)
+
+  // An empty pile gets its outline ringed instead.
+  await press(page, 'ArrowUp') // up to the foundation above
+  await expect(page.locator('.pile--cursor')).toHaveAttribute('data-pile', 'f3')
+  await expect(page.locator('.board__cursor')).toBeVisible()
+})

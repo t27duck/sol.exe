@@ -40,8 +40,7 @@ export function createKeyboardController(options) {
       board.setCursor(null)
       return
     }
-    const card = getPile(getState(), cursor.pile)[cursor.index]
-    board.setCursor(card ? { card: card.id } : { pile: cursor.pile })
+    board.setCursor({ pile: cursor.pile, index: cursor.index })
   }
 
   /** What the cursor is on, and what is being held, in words. */

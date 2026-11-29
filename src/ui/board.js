@@ -94,6 +94,15 @@ export function createBoard(elements) {
     elements.cards.append(element)
   }
 
+  /**
+   * The keyboard cursor: one outline drawn above every card, around the run Enter would pick
+   * up. Outlining the card itself would leave it hidden under the cards stacked on top.
+   */
+  const ring = document.createElement('div')
+  ring.className = 'board__cursor'
+  ring.hidden = true
+  elements.cards.append(ring)
+
   /** @type {Layout|null} */
   let layout = null
 
@@ -234,14 +243,46 @@ export function createBoard(elements) {
     },
 
     /**
-     * Rings the keyboard cursor: a card, or an empty pile's outline. `null` hides it.
-     * @param {{ card: string } | { pile: string } | null} target
+     * Rings the keyboard cursor around a pile's cards from `index` to the top, or around an
+     * empty pile's outline when `index` is -1. `null` hides it.
+     * @param {{ pile: string, index: number } | null} target
      */
     setCursor(target) {
-      const card = target && 'card' in target ? target.card : null
-      const pile = target && 'pile' in target ? target.pile : null
-      for (const [id, element] of cardElements) element.classList.toggle('card--cursor', id === card)
-      for (const [id, element] of pileElements) element.classList.toggle('pile--cursor', id === pile)
+      /** @type {HTMLElement[]} */
+      const run = []
+      for (const element of cardElements.values()) {
+        const inRun =
+          target !== null &&
+          element.dataset.pile === target.pile &&
+          target.index >= 0 &&
+          Number(element.dataset.index) >= target.index
+        if (inRun) run.push(element)
+        element.classList.toggle('card--cursor', inRun && Number(element.dataset.index) === target?.index)
+      }
+      for (const [id, element] of pileElements) {
+        element.classList.toggle('pile--cursor', target !== null && run.length === 0 && id === target.pile)
+      }
+
+      if (!target || !layout) {
+        ring.hidden = true
+        return
+      }
+
+      const corners = run.length
+        ? run.map((element) => ({
+            x: Number.parseFloat(element.style.getPropertyValue('--x')),
+            y: Number.parseFloat(element.style.getPropertyValue('--y')),
+          }))
+        : [layout.piles[target.pile]]
+      const x = Math.min(...corners.map((corner) => corner.x))
+      const y = Math.min(...corners.map((corner) => corner.y))
+      const right = Math.max(...corners.map((corner) => corner.x)) + layout.cardW
+      const bottom = Math.max(...corners.map((corner) => corner.y)) + layout.cardH
+
+      place(ring, x, y)
+      ring.style.width = `${right - x}px`
+      ring.style.height = `${bottom - y}px`
+      ring.hidden = false
     },
 
     /** @param {string[]} cardIds */

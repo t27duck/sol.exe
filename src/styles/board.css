@@ -65,7 +65,8 @@
 }
 
 /* Resizing the window is not a move, so the cards must not slide into their new places. */
-.board--instant .card {
+.board--instant .card,
+.board--instant .board__cursor {
   transition: none;
 }
 
@@ -164,13 +165,28 @@
 }
 
 /*
- * The keyboard cursor, drawn as an outline so it shows alongside the selection's ring. It only
- * appears once the keyboard is in use; touching the board puts it away again.
+ * The keyboard cursor: a dashed outline around the cards Enter would pick up, drawn over every
+ * card at rest or in flight but under a drag. It sits outside the selection's ring so the two
+ * show together, and follows the cards as they slide. It only appears once the keyboard is in
+ * use; touching the board puts it away again.
  */
-.card--cursor,
-.pile--cursor {
+.board__cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 900;
+  border-radius: calc(var(--card-w) * 0.06);
   outline: 2px dashed #ffffff;
-  outline-offset: 2px;
+  outline-offset: 3px;
+  pointer-events: none;
+  transform: translate3d(var(--x), var(--y), 0);
+  transition-property: transform, width, height;
+  transition-duration: var(--deal-ms, 180ms);
+  transition-timing-function: ease-out;
+}
+
+.board__cursor[hidden] {
+  display: none;
 }
 
 .card--dragging {
@@ -194,7 +210,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .board__cursor {
     transition-duration: 1ms;
   }
 }
