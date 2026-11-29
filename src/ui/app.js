@@ -177,8 +177,13 @@ export function createApp() {
 
   // --- the clock -------------------------------------------------------------------------
 
+  /**
+   * The clock only runs while the game can be seen. Desktop browsers keep timers going in a
+   * background tab and mobile ones freeze them, so without this, time spent away would count
+   * against the player on one and not the other.
+   */
   function updateClock() {
-    const shouldRun = state.started && state.status === 'playing'
+    const shouldRun = state.started && state.status === 'playing' && !document.hidden
     if (shouldRun && clock === null) {
       clock = window.setInterval(() => {
         setElapsed(state, state.elapsed + 1)
@@ -674,7 +679,14 @@ export function createApp() {
     if (!drag.dragging && !cascade.running) render({ animate: false })
   }).observe(elements.board)
 
+  // Leaving the page: iOS Safari often skips `beforeunload`, and a page that is hidden may be
+  // thrown away without warning, so save at each of these chances.
   window.addEventListener('beforeunload', () => saveGame(state))
+  window.addEventListener('pagehide', () => saveGame(state))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveGame(state)
+    updateClock()
+  })
 
   status.setVisible(settings.statusBar)
   board.applySettings(settings)

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { drawCard, gameState, openMenuItem, selectGame } from './helpers.js'
 
+/** Where the game in progress is saved; see src/state/storage.js. */
+const GAME_KEY = 'solexe.game'
+
 test('a game in progress is picked up again after a reload', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
@@ -48,4 +51,43 @@ test('a corrupt save is discarded rather than breaking the game', async ({ page 
   await expect(page.locator('.card')).toHaveCount(52)
   const state = await gameState(page)
   expect(state.tableau.map((column) => column.length)).toEqual([1, 2, 3, 4, 5, 6, 7])
+})
+
+/** Tells the page it has been hidden or shown, the way switching tabs or apps does. */
+function setHidden(page, hidden) {
+  return page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+}
+
+test('the clock stops while the game is hidden', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.card')).toHaveCount(52)
+
+  await drawCard(page)
+  await expect.poll(async () => (await gameState(page)).elapsed, { timeout: 3000 }).toBeGreaterThan(0)
+
+  await setHidden(page, true)
+  const away = (await gameState(page)).elapsed
+  await page.waitForTimeout(2500)
+  expect((await gameState(page)).elapsed).toBe(away)
+
+  await setHidden(page, false)
+  await expect.poll(async () => (await gameState(page)).elapsed, { timeout: 3000 }).toBeGreaterThan(away)
+})
+
+test('leaving the page saves the game', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.card')).toHaveCount(52)
+  await selectGame(page, 4242)
+
+  // A change nothing else has saved yet, read straight back out of storage: a reload would fire
+  // `beforeunload`, which saves too, and hide whether pagehide did.
+  const saved = await page.evaluate((key) => {
+    globalThis.solitaire.state.elapsed = 77
+    window.dispatchEvent(new Event('pagehide'))
+    return JSON.parse(localStorage.getItem(key) ?? 'null')?.elapsed
+  }, GAME_KEY)
+  expect(saved).toBe(77)
 })
