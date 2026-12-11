@@ -1,5 +1,6 @@
 /**
- * The status bar: score on the left, clock next to it, and a line of commentary on the right.
+ * The status bar: score, clock and game number on the left, and a line of commentary on the right.
+ * Each of the three left-hand cells shows only when it has something to say.
  */
 import { displayScore } from '../engine/game.js'
 
@@ -20,7 +21,7 @@ export function formatTime(seconds) {
 }
 
 /**
- * @param {{ root: HTMLElement, score: HTMLElement, time: HTMLElement, message: HTMLElement }} elements
+ * @param {{ root: HTMLElement, score: HTMLElement, time: HTMLElement, game: HTMLElement, message: HTMLElement }} elements
  */
 export function createStatusBar(elements) {
   return {
@@ -47,19 +48,19 @@ export function createStatusBar(elements) {
     update(state, settings, vegasTotal) {
       const carried = settings.scoring === 'vegas' && settings.keepScore ? vegasTotal : 0
 
+      elements.score.hidden = settings.scoring === 'none'
       elements.score.textContent =
-        settings.scoring === 'none'
-          ? `Game #${state.gameNumber}`
-          : settings.scoring === 'vegas'
-            ? `Score: $${displayScore(state, carried)}`
-            : `Score: ${displayScore(state)}`
+        settings.scoring === 'vegas'
+          ? `Score: $${displayScore(state, carried)}`
+          : `Score: ${displayScore(state)}`
 
-      elements.time.textContent = settings.timed
-        ? `Time: ${formatTime(state.elapsed)}`
-        : `Game #${state.gameNumber}`
+      elements.time.hidden = !settings.timed
+      elements.time.textContent = `Time: ${formatTime(state.elapsed)}`
 
-      // With scoring off and the timer hidden there is nothing left to say on the left.
-      elements.time.hidden = settings.scoring === 'none' && !settings.timed
+      elements.game.textContent = `Game #${state.gameNumber}`
+
+      // Lets a narrow screen drop the game number when the score or clock already needs the room.
+      elements.root.toggleAttribute('data-crowded', settings.scoring !== 'none' || settings.timed)
     },
   }
 }

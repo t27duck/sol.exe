@@ -282,6 +282,21 @@ body {
   text-overflow: ellipsis;
 }
 
+.statusbar__cell[hidden] {
+  display: none;
+}
+
+/*
+ * A phone held upright cannot fit three fixed cells and still leave the message room to read, so
+ * the game number -- the one cell that changes only between deals -- gives way whenever the score
+ * or the clock is showing. On its own it still fits.
+ */
+@media (max-width: 480px) {
+  .statusbar[data-crowded] .statusbar__cell--game {
+    display: none;
+  }
+}
+
 .statusbar__cell--wide {
   flex: 1 1 auto;
   min-width: 0;

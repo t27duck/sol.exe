@@ -57,6 +57,30 @@ test('a timed game shows and runs a clock', async ({ page }) => {
   await expect(page.locator('#status-time')).not.toHaveText('Time: 0:00', { timeout: 3000 })
 })
 
+test('a timed, scored game still shows the game number', async ({ page }) => {
+  await setOptions(page, { 'Timed game': true })
+  const { gameNumber } = await gameState(page)
+
+  await expect(page.locator('#status-score')).toHaveText('Score: 0')
+  await expect(page.locator('#status-time')).toHaveText('Time: 0:00')
+  await expect(page.locator('#status-game')).toHaveText(`Game #${gameNumber}`)
+
+  // A phone held upright gives the room to the message instead.
+  const narrow = (page.viewportSize()?.width ?? Infinity) <= 480
+  if (narrow) await expect(page.locator('#status-game')).toBeHidden()
+  else await expect(page.locator('#status-game')).toBeVisible()
+})
+
+test('with scoring and the clock off, the game number shows on every screen', async ({ page }) => {
+  await setOptions(page, { None: true })
+  const { gameNumber } = await gameState(page)
+
+  await expect(page.locator('#status-score')).toBeHidden()
+  await expect(page.locator('#status-time')).toBeHidden()
+  await expect(page.locator('#status-game')).toBeVisible()
+  await expect(page.locator('#status-game')).toHaveText(`Game #${gameNumber}`)
+})
+
 test('the status bar can be turned off', async ({ page }) => {
   await expect(page.locator('#statusbar')).toBeVisible()
   await setOptions(page, { 'Status bar': false })

@@ -71,6 +71,7 @@ export function createApp() {
     statusbar: /** @type {HTMLElement} */ (document.getElementById('statusbar')),
     score: /** @type {HTMLElement} */ (document.getElementById('status-score')),
     time: /** @type {HTMLElement} */ (document.getElementById('status-time')),
+    game: /** @type {HTMLElement} */ (document.getElementById('status-game')),
     message: /** @type {HTMLElement} */ (document.getElementById('status-message')),
     announcer: /** @type {HTMLElement} */ (document.getElementById('announcer')),
   }
@@ -83,6 +84,7 @@ export function createApp() {
     root: elements.statusbar,
     score: elements.score,
     time: elements.time,
+    game: elements.game,
     message: elements.message,
   })
   const cascade = createCascade(elements.cascade, elements.board)
