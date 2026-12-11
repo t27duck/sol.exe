@@ -24,6 +24,7 @@ const KEYS = {
  * @property {boolean} timed
  * @property {boolean} statusBar
  * @property {boolean} outlineDragging drag an outline instead of the card itself
+ * @property {boolean} autoFinish play the rest of the game once no face-down cards remain
  * @property {string} cardBack slug of the chosen back, e.g. `robot`
  */
 
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS = {
   timed: false,
   statusBar: true,
   outlineDragging: false,
+  autoFinish: true,
   cardBack: 'fish-blue',
 }
 

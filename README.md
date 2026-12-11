@@ -105,7 +105,8 @@ Mouse and keyboard share one selection, so cards picked up with one can be put d
 other. Every move is read out to screen readers, along with undo, the game finishing itself and
 the win. With the system's reduced-motion setting on, a win skips the bouncing-card cascade.
 
-Once no face-down cards remain, the game plays the rest out for you.
+Once no face-down cards remain, the game plays the rest out for you. Turn off **Auto-finish** in
+the Options dialog to play those last cards yourself.
 
 ### Menus
 
@@ -114,6 +115,6 @@ eight card backs), Options, Statistics.
 **Help** — About.
 
 Options covers draw one or three, Standard / Vegas / no scoring, carrying the Vegas balance
-between games, the timed game, the status bar, and dragging an outline instead of the cards.
-Everything is remembered in local storage, along with your statistics and the game you are in
-the middle of.
+between games, the timed game, the status bar, dragging an outline instead of the cards, and
+auto-finish. Everything is remembered in local storage, along with your statistics and the game
+you are in the middle of.

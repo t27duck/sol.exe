@@ -36,6 +36,27 @@ async function nearlyWon(page) {
   })
 }
 
+test('auto-finish can be turned off, and picks up again when turned back on', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.card')).toHaveCount(52)
+
+  /** @param {boolean} on */
+  const setAutoFinish = async (on) => {
+    await openMenuItem(page, 'Game', 'Options…')
+    await page.getByLabel('Auto-finish', { exact: true }).setChecked(on)
+    await page.getByRole('button', { name: 'OK' }).click()
+  }
+
+  await setAutoFinish(false)
+  await nearlyWon(page)
+  await page.waitForTimeout(1000)
+  expect((await gameState(page)).status).toBe('playing')
+
+  await setAutoFinish(true)
+  await expect(page.locator('#board')).toHaveClass(/board--cascading/, { timeout: 5000 })
+  expect((await gameState(page)).status).toBe('won')
+})
+
 test('finishes itself, runs the cascade and offers another deal', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)

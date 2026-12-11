@@ -172,7 +172,9 @@ export function createApp() {
       return
     }
 
-    if (canAutoFinish(state) && autoFinishHeld !== positionKey(state)) startAutoFinish()
+    if (settings.autoFinish && canAutoFinish(state) && autoFinishHeld !== positionKey(state)) {
+      startAutoFinish()
+    }
     else if (isStuck(state)) status.setMessage('No more moves — press F2 to deal again.')
     else status.setMessage('')
   }
@@ -413,6 +415,7 @@ export function createApp() {
       field('checkbox', 'timed', 'Timed game', settings.timed),
       field('checkbox', 'statusBar', 'Status bar', settings.statusBar),
       field('checkbox', 'outlineDragging', 'Outline dragging', settings.outlineDragging),
+      field('checkbox', 'autoFinish', 'Auto-finish', settings.autoFinish),
       field('checkbox', 'keepScore', 'Keep score (Vegas)', settings.keepScore),
     ])
     body.append(draws, scoring, extras)
@@ -443,6 +446,7 @@ export function createApp() {
       timed: checkbox('timed'),
       statusBar: checkbox('statusBar'),
       outlineDragging: checkbox('outlineDragging'),
+      autoFinish: checkbox('autoFinish'),
       keepScore: checkbox('keepScore'),
     }
 
@@ -466,6 +470,8 @@ export function createApp() {
 
     settings = next
     saveSettings(settings)
+    // apply() only ever starts an auto-finish, so one already playing has to be stopped here.
+    if (!settings.autoFinish) stopAutoFinish()
     status.setVisible(settings.statusBar)
 
     if (needsDeal) deal()
