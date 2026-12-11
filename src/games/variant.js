@@ -63,6 +63,8 @@
  * @property {(state: any, fromId: string, toId: string, count: number) => boolean} canMove
  * @property {(state: any, fromId: string, toId: string, count: number) => boolean} move
  * @property {(state: any) => boolean} draw what clicking the stock does
+ * @property {(state: any) => string|null} [drawRefusal] why the stock cannot be used right now,
+ *   for the status bar when a click on it does nothing
  * @property {(state: any, fromId: string) => boolean} sendToFoundation the double-click shortcut
  * @property {(state: any) => boolean} undo
  * @property {(state: any) => boolean} isStuck

@@ -99,6 +99,8 @@ export function createApp() {
    * @type {string|null}
    */
   let autoFinishHeld = null
+  /** A one-off word for the status bar, such as why the stock would not deal. */
+  let notice = ''
 
   /**
    * Picks up where the player left off in the current game, or deals a fresh one with the
@@ -193,7 +195,8 @@ export function createApp() {
       startAutoFinish()
     }
     else if (variant.isStuck(state)) status.setMessage('No more moves — press F2 to deal again.')
-    else status.setMessage('')
+    else status.setMessage(notice)
+    notice = ''
   }
 
   // --- the clock -------------------------------------------------------------------------
@@ -393,7 +396,7 @@ export function createApp() {
     onMove: (from, to, count) => variant.move(state, from, to, count),
     onDraw: () => {
       if (cascade.running) return
-      variant.draw(state)
+      if (!variant.draw(state)) notice = variant.drawRefusal?.(state) ?? ''
     },
     onSendToFoundation: (pileId) => variant.sendToFoundation(state, pileId),
     onChange: apply,
