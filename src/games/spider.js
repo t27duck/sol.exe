@@ -99,7 +99,17 @@ export const spider = {
   setElapsed,
   forceWin,
 
-  computeLayout: (width, height, state) => computeLayout(width, height, columnProfile(state), LAYOUT),
+  computeLayout(width, height, /** @type {SpiderState} */ state) {
+    const layout = computeLayout(width, height, columnProfile(state), LAYOUT)
+    // Won, the table is clear and the finished suits move up into a row over the middle eight
+    // columns. Down on the bottom edge there would be nowhere for the win cascade to fall.
+    if (state.status === 'won') {
+      FOUNDATION_IDS.forEach((id, index) => {
+        layout.piles[id] = { ...layout.piles[TABLEAU_IDS[index + 1]] }
+      })
+    }
+    return layout
+  },
   navigation: {
     getPile,
     topRow: ['stock'],

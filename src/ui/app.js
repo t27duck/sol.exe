@@ -246,18 +246,29 @@ export function createApp() {
     updateClock()
     status.setMessage('You win!')
 
+    const won = state
     await playCascade()
+    // The game may have moved on while the cards settled: undone, redealt, or switched away from.
+    if (state !== won || state.status !== 'won') return
 
     const again = await confirmDialog(variant.title, variant.winMessage(state), 'Deal')
     if (again) newGame()
   }
 
   /** @returns {Promise<void>} resolves when the cascade has run its course */
-  function playCascade() {
-    const layout = board.layout
+  async function playCascade() {
     // Cards flying and bouncing across the whole board is exactly the motion this setting asks
     // to be spared; the cards stay on their foundations and the deal-again dialog comes up.
-    if (!layout || reducedMotion.matches) return Promise.resolve()
+    if (!board.layout || reducedMotion.matches) return
+
+    // Let the winning move land first -- and in Spider, the finished suits rise into place --
+    // or the cascade would snatch the cards from mid-air.
+    await Promise.allSettled(
+      elements.cards.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    )
+    // Waiting gave the player time to deal again or take the move back.
+    const layout = board.layout
+    if (!layout || state.status !== 'won' || cascade.running) return
 
     /** @type {{ image: HTMLImageElement, x: number, y: number }[]} */
     const cards = []
@@ -272,7 +283,7 @@ export function createApp() {
       })
     }
 
-    return new Promise((resolve) => cascade.start(cards, layout, resolve))
+    return new Promise((resolve) => cascade.start(cards, layout, () => resolve(undefined)))
   }
 
   /**

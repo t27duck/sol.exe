@@ -188,3 +188,21 @@ test('the finished suits and the stock sit under the columns', async ({ page }) 
   expect(await top('.pile[data-pile="f0"]')).toBeGreaterThan(columns)
   expect(await top('.board__panel')).toBeGreaterThan(columns)
 })
+
+test('a win lifts the finished suits into a row across the top', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('#board').focus()
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
+    await page.keyboard.press(key)
+  }
+  await expect(page.getByRole('dialog')).toContainText('You win')
+
+  const box = async (pile) => page.locator(`.pile[data-pile="${pile}"]`).boundingBox()
+  const columnTop = (await box('t0'))?.y
+  for (let i = 0; i < 8; i++) {
+    const suit = await box(`f${i}`)
+    const column = await box(`t${i + 1}`)
+    expect(suit?.y).toBe(columnTop)
+    expect(suit?.x).toBe(column?.x)
+  }
+})
