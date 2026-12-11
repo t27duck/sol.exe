@@ -215,3 +215,42 @@
     transition-duration: 1ms;
   }
 }
+
+/* --- Spider ---------------------------------------------------------------------------- */
+
+/* Finished suits overlap one another, so their empty outlines would only be a tangle of lines. */
+.board[data-game="spider"] .pile--foundation {
+  border-color: transparent;
+}
+
+/* The score box between the finished suits and the stock, as Windows drew it. */
+.board__panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3em;
+  box-sizing: border-box;
+  border: 1px solid #000000;
+  background: color-mix(in srgb, var(--felt), #000000 12%);
+  color: #ffffff;
+  font-size: clamp(10px, calc(var(--card-w) * 0.15), 18px);
+  transform: translate3d(var(--x), var(--y), 0);
+  transition: transform var(--deal-ms, 180ms) ease-out;
+}
+
+.board__panel[hidden] {
+  display: none;
+}
+
+.board__panel-row {
+  display: grid;
+  grid-template-columns: 5em 3em;
+}
+
+.board--instant .board__panel {
+  transition: none;
+}

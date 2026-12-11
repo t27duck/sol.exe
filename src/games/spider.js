@@ -20,11 +20,39 @@ import {
   undo,
 } from '../engine/spider.js'
 import { deserializeSpider, serializeSpider } from '../engine/spider-serialize.js'
-import { cardOffsets } from '../ui/layout.js'
+import { cardOffsets, columnProfile, computeLayout } from '../ui/layout.js'
 import { field, fieldset } from '../ui/dialogs.js'
 
 /** @typedef {import('./variant.js').Variant} Variant */
 /** @typedef {import('../engine/spider.js').SpiderState} SpiderState */
+
+/** How far, in card widths, each finished suit and each waiting deal overlaps the one before. */
+const ROW_FAN = 0.15
+
+/** Cards per deal from the stock: one for each column. */
+const DEAL_SIZE = 10
+
+/**
+ * Windows 98's board: the columns across the top; finished suits overlapping along the bottom
+ * left; the stock bottom right, laid out as one stack per deal still to come; and the score
+ * box in between.
+ * @type {import('../ui/layout.js').LayoutSpec}
+ */
+const LAYOUT = {
+  columns: 10,
+  tableauIds: TABLEAU_IDS,
+  topRow: {
+    ...Object.fromEntries(FOUNDATION_IDS.map((id, index) => [id, { column: 0, shift: index * ROW_FAN }])),
+    stock: 9,
+  },
+  rowBelow: true,
+  panel: 2.4,
+  // Spider's columns run long: up to five face-down cards, a deal or two, and a full suit.
+  reserveSteps: 15,
+  // But the cards fan out while the columns are short, as they did in Windows, and only close
+  // up as a column grows past this.
+  fanSteps: 8,
+}
 
 /** @param {string} pileId */
 function pileLabel(pileId) {
@@ -71,21 +99,24 @@ export const spider = {
   setElapsed,
   forceWin,
 
-  layout: {
-    columns: 10,
-    tableauIds: TABLEAU_IDS,
-    // The stock over the first column, the eight finished suits over the last eight.
-    topRow: { stock: 0, ...Object.fromEntries(FOUNDATION_IDS.map((id, index) => [id, index + 2])) },
-    // Spider's columns run long: a dozen face-down cards' worth of deal plus a full suit.
-    reserveSteps: 15,
-  },
+  computeLayout: (width, height, state) => computeLayout(width, height, columnProfile(state), LAYOUT),
   navigation: {
     getPile,
     topRow: ['stock'],
     columns: TABLEAU_IDS,
-    columnOf: { stock: 0 },
+    columnOf: { stock: 9 },
+    rowBelow: true,
   },
-  cardOffsets: (layout, pileId, pile) => cardOffsets(layout, pileId, pile, 1),
+  cardOffsets(layout, pileId, pile) {
+    if (pileId !== 'stock') return cardOffsets(layout, pileId, pile, 1)
+    // One stack per deal left, fanned out to the left of the next one to be dealt, so the
+    // player can count how many remain. The pile's own place is the stack dealt next.
+    const deals = Math.ceil(pile.length / DEAL_SIZE)
+    return pile.map((_, index) => ({
+      x: -(deals - 1 - Math.floor(index / DEAL_SIZE)) * ROW_FAN * layout.cardW,
+      y: 0,
+    }))
+  },
 
   cascadeCards(/** @type {SpiderState} */ state) {
     const cards = []
@@ -98,7 +129,12 @@ export const spider = {
     return cards
   },
 
-  scoreText: (/** @type {SpiderState} */ state) => `Score: ${state.score}`,
+  // The score lives in the panel on the board, as it did in Windows.
+  scoreText: () => null,
+  panel: (/** @type {SpiderState} */ state) => [
+    ['Score:', String(state.score)],
+    ['Moves:', String(state.moves)],
+  ],
   winMessage: (/** @type {SpiderState} */ state) => `You win with ${state.score} points. Deal again?`,
   bestScore: (/** @type {SpiderState} */ state) => state.score,
 

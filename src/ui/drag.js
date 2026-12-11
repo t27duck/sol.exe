@@ -121,8 +121,14 @@ export function createDragController(options) {
     )
 
     const pileId = cardElement?.dataset.pile ?? pileElement?.dataset.pile
-    if (!pileId || pileId === 'stock') {
+    if (!pileId) {
       clearSelection()
+      return
+    }
+    // A stock can spread wider than its own outline -- Spider lays out a stack per deal -- so a
+    // card of it anywhere still turns it.
+    if (pileId === 'stock') {
+      activate('stock', -1)
       return
     }
 

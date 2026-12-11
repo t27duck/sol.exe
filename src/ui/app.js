@@ -23,7 +23,6 @@ import { createDragController } from './drag.js'
 import { createKeyboardController } from './keyboard.js'
 import { createAnnouncer } from './announce.js'
 import { confirmDialog, field, showDialog, showMessage } from './dialogs.js'
-import { columnProfile, computeLayout } from './layout.js'
 import { createMenuBar } from './menu.js'
 import { createStatusBar, formatTime } from './statusbar.js'
 import { createCascade } from './winanim.js'
@@ -149,12 +148,7 @@ export function createApp() {
     if (instant) elements.board.classList.add('board--instant')
 
     board.setup(variant, state)
-    const layout = computeLayout(
-      bounds.width,
-      bounds.height,
-      columnProfile(/** @type {any} */ (state)),
-      variant.layout,
-    )
+    const layout = variant.computeLayout(bounds.width, bounds.height, state)
     board.render(state, layout)
     board.markPlayable((cardId) => {
       const element = board.elementFor(cardId)

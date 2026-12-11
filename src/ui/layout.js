@@ -48,13 +48,24 @@ const MIN_CARD_W = 26
 const RESERVE_STEPS = 11
 
 /**
- * The shape of a board: how many columns it has, which piles sit along the top row and over
- * which column, and how long a column the cards are sized for.
+ * Where a pile in the row sits: over a column, optionally nudged sideways by a share of a card
+ * width, so piles can overlap the way Spider's finished suits do.
+ * @typedef {number | { column: number, shift: number }} RowSlot
+ */
+
+/**
+ * The shape of a board: how many columns it has, which piles share the row with them and where,
+ * and how long a column the cards are sized for.
  * @typedef {object} LayoutSpec
  * @property {number} columns
  * @property {string[]} tableauIds the columns, left to right
- * @property {Record<string, number>} topRow pile id to the column it sits over
+ * @property {Record<string, RowSlot>} topRow pile id to where it sits in the row
+ * @property {boolean} [rowBelow] put the row along the bottom of the board, under the columns
+ * @property {number} [panel] width, in cards, of a panel centred in the row (Spider's score box)
  * @property {number} reserveSteps see {@link RESERVE_STEPS}
+ * @property {number} [fanSteps] how long a column the fan is spaced for, when that should be
+ *   shorter than the reserve: the columns open out while they are short and close up as they
+ *   grow, rather than holding the reserve's tight fan from the start
  */
 
 /** @type {LayoutSpec} */
@@ -75,6 +86,7 @@ export const KLONDIKE_LAYOUT = {
  * @property {number} fanDown vertical step between face-down tableau cards
  * @property {number} wasteFan horizontal step between fanned waste cards
  * @property {Record<string, { x: number, y: number }>} piles top-left of every pile
+ * @property {{ x: number, y: number, width: number, height: number }} [panel]
  */
 
 /**
@@ -123,14 +135,17 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
   const rowGap = cardH * ROW_GAP
 
   const originY = cardH * PAD_Y
-  const tableauY = originY + cardH + rowGap
+  // With the row underneath, the columns take the top and the row is pinned to the bottom edge,
+  // so a tall board opens its spare room up between the two, where the columns grow into it.
+  const tableauY = spec.rowBelow ? originY : originY + cardH + rowGap
+  const rowY = spec.rowBelow ? Math.max(tableauY + cardH + rowGap, height - cardH - originY) : originY
 
   // What is left under the tableau's first card. A column inside the reserve fans at the reserve
   // step; a longer one shares the same room out between more cards, and only the fan changes.
   const forFan = height - cardH * (2 + 2 * PAD_Y) - rowGap
   const fanUp = Math.min(
     cardH * FAN_UP_MAX,
-    Math.max(cardH * FAN_UP_FLOOR, forFan / Math.max(steps, reserve)),
+    Math.max(cardH * FAN_UP_FLOOR, forFan / Math.max(steps, spec.fanSteps ?? reserve)),
   )
 
   /** @param {number} column */
@@ -138,12 +153,18 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
 
   /** @type {Record<string, { x: number, y: number }>} */
   const piles = {}
-  for (const [id, column] of Object.entries(spec.topRow)) {
-    piles[id] = { x: x(column), y: originY }
+  for (const [id, slot] of Object.entries(spec.topRow)) {
+    const at = typeof slot === 'number' ? x(slot) : x(slot.column) + slot.shift * cardW
+    piles[id] = { x: at, y: rowY }
   }
   spec.tableauIds.forEach((id, index) => {
     piles[id] = { x: x(index), y: tableauY }
   })
+
+  const panelWidth = (spec.panel ?? 0) * cardW
+  const panel = spec.panel
+    ? { x: originX + (columnsWidth - panelWidth) / 2, y: rowY, width: panelWidth, height: cardH }
+    : undefined
 
   return {
     cardW,
@@ -153,6 +174,7 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
     fanDown: fanUp * FAN_DOWN_SHARE,
     wasteFan: cardW * WASTE_FAN,
     piles,
+    panel,
   }
 }
 

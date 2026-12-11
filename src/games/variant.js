@@ -74,7 +74,10 @@
  * @property {(state: any) => boolean} [canAutoFinish]
  * @property {(state: any, context: { idle: number }) => boolean} [autoFinishStep]
  *
- * @property {LayoutSpec} layout
+ * @property {(width: number, height: number, state: any) => Layout} computeLayout the board's
+ *   geometry for the space available
+ * @property {(state: any) => [string, string][]} [panel] label/value rows for a panel drawn on
+ *   the board, where the layout puts one
  * @property {Navigation} navigation
  * @property {(layout: Layout, pileId: string, pile: Card[], state: any) => { x: number, y: number }[]} cardOffsets
  * @property {(state: any) => Card[]} cascadeCards the win cascade's cards, in launch order

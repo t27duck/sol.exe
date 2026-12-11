@@ -23,7 +23,7 @@ import {
   undo,
 } from '../engine/game.js'
 import { deserializeGame, serializeGame } from '../engine/serialize.js'
-import { KLONDIKE_LAYOUT, cardOffsets } from '../ui/layout.js'
+import { cardOffsets, columnProfile, computeLayout } from '../ui/layout.js'
 import { KLONDIKE_NAVIGATION } from '../ui/cursor.js'
 import { field, fieldset } from '../ui/dialogs.js'
 
@@ -96,7 +96,7 @@ export const klondike = {
   canAutoFinish,
   autoFinishStep,
 
-  layout: KLONDIKE_LAYOUT,
+  computeLayout: (width, height, state) => computeLayout(width, height, columnProfile(state)),
   navigation: KLONDIKE_NAVIGATION,
   cardOffsets: (layout, pileId, pile, /** @type {GameState} */ state) =>
     cardOffsets(layout, pileId, pile, state.drawCount),

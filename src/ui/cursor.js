@@ -28,6 +28,7 @@ export const TOP_ROW = ['stock', 'waste', ...FOUNDATION_IDS]
  * @property {string[]} topRow
  * @property {string[]} columns
  * @property {Record<string, number>} columnOf
+ * @property {boolean} [rowBelow] the row is under the columns rather than over them
  */
 
 /**
@@ -101,17 +102,22 @@ export function moveCursor(state, cursor, direction, nav = KLONDIKE_NAVIGATION) 
     return cursorOn(state, next, nav)
   }
 
-  if (direction === 'down') {
-    if (onTop) return cursorOn(state, nav.columns[nav.columnOf[cursor.pile]], nav)
-    // Down a column is towards its top card: a shorter run.
-    if (cursor.index < pile.length - 1) return { ...cursor, index: cursor.index + 1 }
-    return cursor
+  const below = Boolean(nav.rowBelow)
+  /** The row pile over (or under) the cursor's column, or the nearest one to its left. */
+  const rowPile = () => {
+    const column = nav.columns.indexOf(cursor.pile)
+    return nav.topRow.filter((id) => nav.columnOf[id] <= column).at(-1) ?? nav.topRow[0]
   }
 
-  // Up a column reaches deeper into the face-up run first, then climbs to the top row.
-  if (onTop) return cursor
+  if (direction === 'down') {
+    if (onTop) return below ? cursor : cursorOn(state, nav.columns[nav.columnOf[cursor.pile]], nav)
+    // Down a column is towards its top card: a shorter run. Past it is the row, if it is below.
+    if (cursor.index < pile.length - 1) return { ...cursor, index: cursor.index + 1 }
+    return below ? cursorOn(state, rowPile(), nav) : cursor
+  }
+
+  // Up a column reaches deeper into the face-up run first, then climbs to the row, if it is above.
+  if (onTop) return below ? cursorOn(state, nav.columns[nav.columnOf[cursor.pile]], nav) : cursor
   if (cursor.index > firstFaceUp(pile)) return { ...cursor, index: cursor.index - 1 }
-  const column = nav.columns.indexOf(cursor.pile)
-  const above = nav.topRow.filter((id) => nav.columnOf[id] <= column).at(-1) ?? nav.topRow[0]
-  return cursorOn(state, above, nav)
+  return below ? cursor : cursorOn(state, rowPile(), nav)
 }

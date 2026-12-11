@@ -37,7 +37,9 @@ test('deals Spider: ten columns, a stock of fifty and a new title', async ({ pag
   expect(state.game).toBe('spider')
   expect(state.stock).toBe(50)
   expect(state.tableau.map((column) => column.length)).toEqual([6, 6, 6, 6, 5, 5, 5, 5, 5, 5])
-  await expect(page.locator('#status-score')).toHaveText('Score: 500')
+  await expect(page.locator('.board__panel')).toContainText('Score:500')
+  await expect(page.locator('.board__panel')).toContainText('Moves:0')
+  await expect(page.locator('#status-score')).toBeHidden()
 })
 
 test('clicking the stock deals a card onto every column', async ({ page }) => {
@@ -45,7 +47,8 @@ test('clicking the stock deals a card onto every column', async ({ page }) => {
   const state = await spiderState(page)
   expect(state.stock).toBe(40)
   expect(state.tableau.every((column) => column.at(-1)?.faceUp)).toBe(true)
-  await expect(page.locator('#status-score')).toHaveText('Score: 499')
+  await expect(page.locator('.board__panel')).toContainText('Score:499')
+  await expect(page.locator('.board__panel')).toContainText('Moves:1')
 })
 
 test('drags a card onto one a rank higher', async ({ page }) => {
@@ -69,7 +72,7 @@ test('drags a card onto one a rank higher', async ({ page }) => {
 
   const state = await spiderState(page)
   expect(state.tableau[Number(found.to.slice(1))].at(-1)?.id).toBe(found.card)
-  await expect(page.locator('#status-score')).toHaveText('Score: 499')
+  await expect(page.locator('.board__panel')).toContainText('Score:499')
 })
 
 test('will not deal while a column is empty, and says why', async ({ page }) => {
@@ -149,10 +152,39 @@ test('the keyboard cursor walks all ten columns', async ({ page }) => {
   await page.keyboard.press('ArrowRight')
   for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight')
   await expect(page.locator('#announcer')).toContainText('Column 10')
-  await page.keyboard.press('ArrowUp')
-  // Up from a column reaches through its face-up run, then to the stock.
-  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowUp')
+  // The stock is under the last column, as in Windows: down off the bottom of it.
+  await page.keyboard.press('ArrowDown')
   await expect(page.locator('#announcer')).toContainText('Stock, 50 cards')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#announcer')).toContainText('Column 10')
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   expect((await spiderState(page)).stock).toBe(40)
+})
+
+test('the stock shows a stack per deal left, and any of them deals', async ({ page }) => {
+  const stacks = () =>
+    page.evaluate(() => {
+      const xs = globalThis.solitaire.state.stock.map((card) => {
+        const element = /** @type {HTMLElement|null} */ (document.querySelector(`.card[data-card="${card.id}"]`))
+        return element?.style.getPropertyValue('--x')
+      })
+      return new Set(xs).size
+    })
+  expect(await stacks()).toBe(5)
+
+  // Click the leftmost stack, well clear of the stock's own outline.
+  const first = await page.evaluate(() => globalThis.solitaire.state.stock[0].id)
+  const box = await page.locator(`.card[data-card="${first}"]`).boundingBox()
+  if (!box) throw new Error('no stock card')
+  await page.mouse.click(box.x + 3, box.y + box.height / 2)
+  await expect.poll(stacks).toBe(4)
+})
+
+test('the finished suits and the stock sit under the columns', async ({ page }) => {
+  const top = async (selector) => (await page.locator(selector).boundingBox())?.y ?? 0
+  const columns = await top('.pile[data-pile="t0"]')
+  expect(await top('.pile[data-pile="stock"]')).toBeGreaterThan(columns)
+  expect(await top('.pile[data-pile="f0"]')).toBeGreaterThan(columns)
+  expect(await top('.board__panel')).toBeGreaterThan(columns)
 })

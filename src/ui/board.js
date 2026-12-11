@@ -43,6 +43,10 @@ export function createBoard(elements) {
   ring.className = 'board__cursor'
   ring.hidden = true
 
+  /** A game's panel on the felt, such as Spider's score box. Built only for games that have one. */
+  /** @type {HTMLElement|null} */
+  let panel = null
+
   /** @param {string} id @param {Variant} game */
   function createPile(id, game) {
     const pile = document.createElement('div')
@@ -128,6 +132,14 @@ export function createBoard(elements) {
       for (const id of game.pileIds) createPile(id, game)
       for (const card of cards) createCardElement(card)
       elements.cards.append(ring)
+
+      panel = null
+      if (game.panel) {
+        panel = document.createElement('div')
+        panel.className = 'board__panel'
+        panel.setAttribute('role', 'status')
+        elements.piles.append(panel)
+      }
       elements.board.dataset.game = game.id
     },
 
@@ -166,6 +178,34 @@ export function createBoard(elements) {
         const marker = game.stockMarker(state)
         stock.classList.toggle('pile--recyclable', marker === 'recyclable')
         stock.classList.toggle('pile--dead', marker === 'dead')
+      }
+
+      if (panel) {
+        const box = next.panel
+        panel.hidden = !box || !game.panel
+        if (box && game.panel) {
+          place(panel, box.x, box.y)
+          panel.style.width = `${box.width}px`
+          panel.style.height = `${box.height}px`
+          const rows = game.panel(state)
+          const text = rows.map(([label, value]) => `${label}\t${value}`).join('\n')
+          // Rebuilt only when the words change, so a screen reader is not told the same thing twice.
+          if (panel.dataset.text !== text) {
+            panel.dataset.text = text
+            panel.replaceChildren(
+              ...rows.map(([label, value]) => {
+                const row = document.createElement('div')
+                row.className = 'board__panel-row'
+                const name = document.createElement('span')
+                name.textContent = label
+                const amount = document.createElement('span')
+                amount.textContent = value
+                row.append(name, amount)
+                return row
+              }),
+            )
+          }
+        }
       }
 
       // A re-layout snaps every card into place rather than sliding it, so nothing is in flight.
