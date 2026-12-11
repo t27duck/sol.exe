@@ -25,7 +25,7 @@ import {
 } from '../engine/pyramid.js'
 import { KING } from '../engine/deck.js'
 import { deserializePyramid, serializePyramid } from '../engine/pyramid-serialize.js'
-import { CARD_RATIO } from '../ui/layout.js'
+import { CARD_RATIO, cardOffsets } from '../ui/layout.js'
 import { field, fieldset } from '../ui/dialogs.js'
 
 /** @typedef {import('./variant.js').Variant} Variant */
@@ -37,6 +37,7 @@ const GAP_X = 0.12 // between cards in a row, of card width
 const PAD_Y = 0.1 // above the pyramid, of card height
 const ROW_STEP = 0.5 // how far each row of the pyramid sits below the last, of card height
 const ROW_GAP = 0.3 // between the pyramid and the stock below it, of card height
+const WASTE_FAN = 0.3 // between the waste's fanned cards in draw three, of card width
 const MAX_CARD_W = 170
 const MIN_CARD_W = 26
 
@@ -80,7 +81,7 @@ export function pyramidLayout(width, height) {
   piles.waste = { x: piles[base[1]].x, y: bottomY }
   piles[DISCARD_ID] = { x: piles[base[ROWS - 1]].x, y: bottomY }
 
-  return { cardW, cardH, gapX, fanUp: 0, fanDown: 0, wasteFan: 0, piles }
+  return { cardW, cardH, gapX, fanUp: 0, fanDown: 0, wasteFan: cardW * WASTE_FAN, piles }
 }
 
 /** @param {string} pileId */
@@ -103,9 +104,18 @@ export const pyramid = {
   blurb: 'Pyramid solitaire: clear the pyramid by pairing cards that add up to 13.',
 
   deal: (settings, gameNumber) =>
-    createPyramid({ gameNumber, timed: settings.timed, maxPasses: passLimit(settings.pyramidPasses) }),
-  dealSettings: ['pyramidPasses', 'timed'],
-  rulesOf: (/** @type {PyramidState} */ state) => ({ pyramidPasses: state.maxPasses, timed: state.timed }),
+    createPyramid({
+      gameNumber,
+      timed: settings.timed,
+      drawCount: settings.pyramidDraw,
+      maxPasses: passLimit(settings.pyramidPasses),
+    }),
+  dealSettings: ['pyramidDraw', 'pyramidPasses', 'timed'],
+  rulesOf: (/** @type {PyramidState} */ state) => ({
+    pyramidDraw: state.drawCount,
+    pyramidPasses: state.maxPasses,
+    timed: state.timed,
+  }),
   serialize: serializePyramid,
   deserialize: deserializePyramid,
 
@@ -149,8 +159,12 @@ export const pyramid = {
     grid: [...ROW_IDS, ['stock', 'waste', DISCARD_ID]],
     start: ROW_IDS[ROWS - 1][0],
   },
-  // Every pile shows just its top card.
-  cardOffsets: (_layout, _pileId, pile) => pile.map(() => ({ x: 0, y: 0 })),
+  // Every pile shows just its top card, but for the waste, which fans its last three in draw three
+  // the way Klondike's does.
+  cardOffsets: (layout, pileId, pile, /** @type {PyramidState} */ state) =>
+    pileId === 'waste'
+      ? cardOffsets(layout, pileId, pile, state.drawCount)
+      : pile.map(() => ({ x: 0, y: 0 })),
   // The discard pile's top card first, and down through the pile.
   cascadeCards: (/** @type {PyramidState} */ state) => [...state.discard].reverse(),
 
@@ -161,6 +175,10 @@ export const pyramid = {
 
   options: {
     build: (settings, common) => [
+      fieldset('Draw', [
+        field('radio', 'draw', 'Draw one', settings.pyramidDraw === 1, '1'),
+        field('radio', 'draw', 'Draw three', settings.pyramidDraw !== 1, '3'),
+      ]),
       fieldset(
         'Passes through the deck',
         PASS_LIMITS.map((limit) =>
@@ -170,6 +188,7 @@ export const pyramid = {
       fieldset('Options', common),
     ],
     read: ({ radio }, settings) => ({
+      pyramidDraw: radio('draw') === '1' ? 1 : 3,
       pyramidPasses: passLimit(Number(radio('passes') ?? settings.pyramidPasses)),
     }),
   },

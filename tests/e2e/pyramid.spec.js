@@ -55,7 +55,7 @@ test('tapping a free King removes it', async ({ page }) => {
   const at = await cardPoint(page, 'KS')
   await page.mouse.click(at.x, at.y)
   await expect.poll(() => discard(page)).toEqual(['KS'])
-  await expect(page.locator('#status-score')).toHaveText('Score: 5')
+  await expect(page.locator('#status-score')).toHaveText('Score: 13')
 })
 
 test('tapping two cards that make 13 removes them both', async ({ page }) => {
@@ -82,11 +82,23 @@ test('cards that do not make 13 stay where they are', async ({ page }) => {
   expect(await discard(page)).toEqual([])
 })
 
-test('the stock turns onto the waste, and Ctrl+Z takes it back', async ({ page }) => {
+test('the stock turns three onto the waste, and Ctrl+Z takes them back', async ({ page }) => {
   await drawCard(page)
-  expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(1)
+  expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(3)
+  await expect(page.locator('#status-score')).toHaveText('Score: -3')
   await page.keyboard.press('Control+z')
   expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(0)
+  await expect(page.locator('#status-score')).toHaveText('Score: 0')
+})
+
+test('draw one is chosen in Options', async ({ page }) => {
+  await openMenuItem(page, 'Game', 'Options…')
+  await expect(page.getByLabel('Draw three')).toBeChecked()
+  await page.getByLabel('Draw one').check()
+  await page.getByRole('button', { name: 'OK' }).click()
+  await expect.poll(() => page.evaluate(() => globalThis.solitaire.state.drawCount)).toBe(1)
+  await drawCard(page)
+  expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(1)
 })
 
 test('the number of passes is chosen in Options', async ({ page }) => {

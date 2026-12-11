@@ -71,7 +71,8 @@ keeps its own save and statistics, so switching from the Game menu never loses a
 - **Spider** — `src/engine/spider.js`, `src/games/spider.js`: one, two or four suits, chosen in
   Options
 - **Pyramid** — `src/engine/pyramid.js`, `src/games/pyramid.js`: pairs that add up to 13, Kings
-  on their own; once, three times or unlimited through the deck, chosen in Options
+  on their own; draw one or three, and once, three times or unlimited through the deck, chosen
+  in Options
 
 ### Card art
 

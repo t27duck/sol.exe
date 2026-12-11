@@ -4,13 +4,15 @@
  * own.
  *
  * - A card is free once neither of the two cards overlapping it from the row below remains.
- * - The stock turns one card at a time onto the waste, whose top card is free to pair as well.
+ * - The stock turns one or three cards at a time onto the waste, whose top card is free to pair
+ *   as well.
  * - The waste can be turned back into the stock as many times as the game allows: once, three
  *   times through the deck, or without limit.
  * - Removed cards go to a single discard pile.
  *
- * Scoring is five points for every pair or King removed. As with the other games, every change
- * records how to undo itself, points included.
+ * Scoring: 13 points for every match (a pair, or a King on its own), a point off for every card
+ * turned from the stock, and five off for turning the waste back over. The score may go below
+ * zero. As with the other games, every change records how to undo itself, points included.
  */
 import { KING, createDeck } from './deck.js'
 import { createRng, randomGameNumber, shuffle } from './rng.js'
@@ -23,7 +25,7 @@ import { createRng, randomGameNumber, shuffle } from './rng.js'
  * @property {'pair'|'king'|'draw'|'recycle'} kind
  * @property {string} [from] the pile the card was taken from
  * @property {string} [to] the pile of the card it was paired with
- * @property {number} [count] cards turned back by a recycle
+ * @property {number} [count] cards turned by a draw, or back by a recycle
  * @property {number} scoreDelta
  * @property {boolean} [won]
  */
@@ -32,6 +34,7 @@ import { createRng, randomGameNumber, shuffle } from './rng.js'
  * @typedef {object} PyramidState
  * @property {number} gameNumber
  * @property {boolean} timed
+ * @property {1|3} drawCount cards turned from the stock at a time
  * @property {number} maxPasses times through the deck allowed; 0 for no limit
  * @property {number} passes how many times the waste has been turned back into the stock
  * @property {Card[]} stock
@@ -50,7 +53,9 @@ export const ROWS = 7
 export const SIZE = (ROWS * (ROWS + 1)) / 2
 export const PYRAMID_IDS = Array.from({ length: SIZE }, (_, index) => `t${index}`)
 export const DISCARD_ID = 'f0'
-export const PAIR_SCORE = 5
+export const MATCH_SCORE = 13
+export const DRAW_SCORE = -1 // for each card turned from the stock
+export const RECYCLE_SCORE = -5
 
 /** The pass limits on offer; 0 is no limit. */
 export const PASS_LIMITS = [1, 3, 0]
@@ -113,7 +118,7 @@ export function getPile(state, pileId) {
 const topOf = (pile) => pile[pile.length - 1]
 
 /**
- * @param {{ gameNumber?: number, timed?: boolean, maxPasses?: number }} [options]
+ * @param {{ gameNumber?: number, timed?: boolean, drawCount?: number, maxPasses?: number }} [options]
  * @returns {PyramidState}
  */
 export function createPyramid(options = {}) {
@@ -127,6 +132,7 @@ export function createPyramid(options = {}) {
   return {
     gameNumber,
     timed: options.timed ?? false,
+    drawCount: options.drawCount === 1 ? 1 : 3,
     maxPasses: passLimit(options.maxPasses),
     passes: 0,
     stock: deck,
@@ -226,11 +232,11 @@ export function move(state, fromId, toId, count = 1) {
   state.discard.push(/** @type {Card} */ (getPile(state, fromId).pop()))
   if (!king) state.discard.push(/** @type {Card} */ (getPile(state, toId).pop()))
 
-  state.score += PAIR_SCORE
+  state.score += MATCH_SCORE
   /** @type {PyramidMove} */
   const record = king
-    ? { kind: 'king', from: fromId, scoreDelta: PAIR_SCORE }
-    : { kind: 'pair', from: fromId, to: toId, scoreDelta: PAIR_SCORE }
+    ? { kind: 'king', from: fromId, scoreDelta: MATCH_SCORE }
+    : { kind: 'pair', from: fromId, to: toId, scoreDelta: MATCH_SCORE }
   finish(state, record)
   return true
 }
@@ -252,7 +258,7 @@ export function canRecycle(state) {
 }
 
 /**
- * Turns a card from the stock, or the waste back over once the stock is spent.
+ * Turns cards from the stock, or the waste back over once the stock is spent.
  * @param {PyramidState} state
  * @returns {boolean} whether anything happened
  */
@@ -260,10 +266,15 @@ export function draw(state) {
   if (state.status !== 'playing') return false
 
   if (state.stock.length > 0) {
-    const card = /** @type {Card} */ (state.stock.pop())
-    card.faceUp = true
-    state.waste.push(card)
-    finish(state, { kind: 'draw', scoreDelta: 0 })
+    const count = Math.min(state.drawCount, state.stock.length)
+    for (let i = 0; i < count; i++) {
+      const card = /** @type {Card} */ (state.stock.pop())
+      card.faceUp = true
+      state.waste.push(card)
+    }
+    const scoreDelta = count * DRAW_SCORE
+    state.score += scoreDelta
+    finish(state, { kind: 'draw', count, scoreDelta })
     return true
   }
 
@@ -275,7 +286,8 @@ export function draw(state) {
     state.stock.push(card)
   }
   state.passes++
-  finish(state, { kind: 'recycle', count, scoreDelta: 0 })
+  state.score += RECYCLE_SCORE
+  finish(state, { kind: 'recycle', count, scoreDelta: RECYCLE_SCORE })
   return true
 }
 
@@ -288,12 +300,13 @@ export function undo(state) {
   if (!record) return false
 
   switch (record.kind) {
-    case 'draw': {
-      const card = /** @type {Card} */ (state.waste.pop())
-      card.faceUp = false
-      state.stock.push(card)
+    case 'draw':
+      for (let i = 0; i < (record.count ?? 1); i++) {
+        const card = /** @type {Card} */ (state.waste.pop())
+        card.faceUp = false
+        state.stock.push(card)
+      }
       break
-    }
     case 'recycle':
       for (let i = 0; i < /** @type {number} */ (record.count); i++) {
         const card = /** @type {Card} */ (state.stock.pop())

@@ -18,6 +18,7 @@ export function serializePyramid(state) {
     game: 'pyramid',
     gameNumber: state.gameNumber,
     timed: state.timed,
+    drawCount: state.drawCount,
     maxPasses: state.maxPasses,
     passes: state.passes,
     stock: state.stock.map(encodeCard),
@@ -46,7 +47,7 @@ function isPyramidMove(record) {
   if (record.won !== undefined && typeof record.won !== 'boolean') return false
   switch (record.kind) {
     case 'draw':
-      return true
+      return record.count === undefined || [1, 2, 3].includes(record.count)
     case 'recycle':
       return Number.isInteger(record.count) && record.count >= 1 && record.count <= 52
     case 'king':
@@ -94,6 +95,7 @@ export function deserializePyramid(raw) {
   return {
     gameNumber: Number(data.gameNumber) || 1,
     timed: Boolean(data.timed),
+    drawCount: data.drawCount === 1 ? 1 : 3,
     maxPasses: passLimit(data.maxPasses),
     passes: Number(data.passes) || 0,
     stock,

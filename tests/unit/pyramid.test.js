@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { createCard } from '../../src/engine/deck.js'
 import {
   DISCARD_ID,
-  PAIR_SCORE,
+  DRAW_SCORE,
+  MATCH_SCORE,
+  RECYCLE_SCORE,
   SIZE,
   canMove,
   canRecycle,
@@ -88,7 +90,7 @@ describe('removing cards', () => {
     expect(canMove(state, 't21', 't23')).toBe(false)
     expect(move(state, 't21', 't22')).toBe(true)
     expect(state.discard.map((card) => card.id)).toEqual(['6S', '7H'])
-    expect(state.score).toBe(PAIR_SCORE)
+    expect(state.score).toBe(MATCH_SCORE)
   })
 
   it('pairs a pyramid card with the top of the waste', () => {
@@ -127,8 +129,16 @@ describe('removing cards', () => {
 })
 
 describe('the stock', () => {
-  it('turns one card at a time, and back over without limit by default', () => {
+  it('turns three cards at a time by default, fanned on the waste', () => {
     const state = createPyramid({ gameNumber: 2 })
+    expect(state.drawCount).toBe(3)
+    draw(state)
+    expect(state.waste).toHaveLength(3)
+    expect(state.waste.every((card) => card.faceUp)).toBe(true)
+  })
+
+  it('turns one card at a time in draw one, and back over without limit by default', () => {
+    const state = createPyramid({ gameNumber: 2, drawCount: 1 })
     for (let i = 0; i < 24; i++) draw(state)
     expect(state.waste).toHaveLength(24)
     for (let pass = 0; pass < 5; pass++) {
@@ -142,7 +152,7 @@ describe('the stock', () => {
     [1, 0],
     [3, 2],
   ])('with a limit of %i passes allows %i recycles', (maxPasses, recycles) => {
-    const state = createPyramid({ gameNumber: 2, maxPasses })
+    const state = createPyramid({ gameNumber: 2, drawCount: 1, maxPasses })
     for (let pass = 0; pass < recycles; pass++) {
       for (let i = 0; i < 24; i++) draw(state)
       expect(draw(state)).toBe(true)
@@ -153,9 +163,45 @@ describe('the stock', () => {
   })
 })
 
+describe('scoring', () => {
+  it('scores 13 a match, a point off per card turned, and five off a recycle', () => {
+    const state = emptyGame({ drawCount: 3 })
+    state.stock = [down(2, 'C'), down(3, 'C'), down(4, 'C'), down(5, 'C')]
+    state.pyramid[21] = [up(13, 'S')]
+    state.pyramid[22] = [up(4, 'H')]
+
+    draw(state) // three cards
+    expect(state.score).toBe(3 * DRAW_SCORE)
+    draw(state) // the last one
+    expect(state.score).toBe(4 * DRAW_SCORE)
+    draw(state) // turn the waste back over
+    expect(state.score).toBe(4 * DRAW_SCORE + RECYCLE_SCORE)
+    removeKing(state, 't21')
+    expect(state.score).toBe(4 * DRAW_SCORE + RECYCLE_SCORE + MATCH_SCORE)
+
+    // Below zero is allowed, and undo puts every point back.
+    while (undo(state));
+    expect(state.score).toBe(0)
+  })
+
+  it('may go below zero', () => {
+    const state = createPyramid({ gameNumber: 4, drawCount: 1 })
+    draw(state)
+    expect(state.score).toBe(-1)
+  })
+})
+
 describe('undo', () => {
+  it('turns a three-card draw back as a whole', () => {
+    const state = createPyramid({ gameNumber: 6 })
+    const before = snapshot(state)
+    draw(state)
+    undo(state)
+    expect(snapshot(state)).toBe(before)
+  })
+
   it('reverses draws, recycles, pairs and Kings exactly', () => {
-    const state = emptyGame({ maxPasses: 0 })
+    const state = emptyGame({ maxPasses: 0, drawCount: 1 })
     state.stock = [down(13, 'D'), down(5, 'S')]
     state.pyramid[21] = [up(8, 'H')]
     state.pyramid[22] = [up(13, 'C')]
@@ -215,6 +261,7 @@ describe('saving', () => {
     const restored = deserializePyramid(JSON.parse(JSON.stringify(serializePyramid(state))))
     expect(restored && snapshot(restored)).toBe(snapshot(state))
     expect(restored?.maxPasses).toBe(3)
+    expect(restored?.drawCount).toBe(3)
     expect(restored?.history).toHaveLength(1)
   })
 
