@@ -281,14 +281,19 @@ describe('the keyboard cursor on the pyramid', () => {
   it('walks along a row and wraps', () => {
     expect(at('t21', 'right')).toBe('t22')
     expect(at('t27', 'right')).toBe('t21')
-    expect(at('t0', 'left')).toBe('t0')
   })
 
   it('steps between rows to the nearest card', () => {
     expect(at('t0', 'down')).toMatch(/^t[12]$/)
-    expect(at('t2', 'up')).toBe('t0')
-    expect(at('t21', 'down')).toBe('stock')
-    expect(at('t27', 'down')).toBe(DISCARD_ID)
-    expect(at('stock', 'up')).toMatch(/^t2[1-7]$/)
+    expect(at('t4', 'up')).toMatch(/^t[12]$/)
+    expect(at('t21', 'down')).toBe('t21')
+    expect(at('t24', 'up')).toMatch(/^t1[5-9]|t20$/)
+  })
+
+  it('finds the corner piles along the top row with the peak', () => {
+    expect(at('t0', 'left')).toBe('waste')
+    expect(at('waste', 'left')).toBe('stock')
+    expect(at('t0', 'right')).toBe(DISCARD_ID)
+    expect(at('stock', 'down')).toMatch(/^t[12]$/)
   })
 })

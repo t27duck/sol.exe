@@ -261,3 +261,13 @@
 .board[data-game="pyramid"] .pile--tableau {
   border-color: transparent;
 }
+
+/* An empty waste or discard pile is marked with a ring, as Tut's Tomb marked it. */
+.board[data-game="pyramid"] .pile--waste::after,
+.board[data-game="pyramid"] .pile--foundation::after {
+  content: "";
+  position: absolute;
+  inset: 22% 10%;
+  border: calc(var(--card-w) * 0.07) solid rgb(0 255 0 / 0.45);
+  border-radius: 50%;
+}

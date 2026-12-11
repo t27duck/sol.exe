@@ -33,11 +33,11 @@ import { field, fieldset } from '../ui/dialogs.js'
 /** @typedef {import('../ui/layout.js').Layout} Layout */
 
 /** All as fractions of the card width or height, as in `layout.js`. */
-const GAP_X = 0.12 // between cards in a row, of card width
-const PAD_Y = 0.1 // above the pyramid, of card height
-const ROW_STEP = 0.5 // how far each row of the pyramid sits below the last, of card height
-const ROW_GAP = 0.3 // between the pyramid and the stock below it, of card height
-const WASTE_FAN = 0.3 // between the waste's fanned cards in draw three, of card width
+const GAP_X = 0.05 // between cards in a row, of card width: the pyramid's cards nearly touch
+const MARGIN_X = 0.12 // at each side of the board, of card width
+const PAD_Y = 0.1 // above and below, of card height
+const ROW_STEP = 0.42 // how far each row of the pyramid sits below the last, of card height
+const WASTE_FAN = 0.2 // between the waste's fanned cards in draw three, of card width
 const MAX_CARD_W = 170
 const MIN_CARD_W = 26
 
@@ -47,18 +47,29 @@ const ROW_IDS = Array.from({ length: ROWS }, (_, row) =>
 )
 
 /**
- * The pyramid centred across the top, each row half a card lower than the last and half a card
- * further out, with the stock and waste under its left-hand corner and the discard pile under
- * its right.
+ * The board of Windows 3.1's Tut's Tomb: the pyramid centred under the menu, the stock and
+ * waste in the top left-hand corner and the discard pile in the top right, level with the
+ * pyramid's peak.
+ *
+ * The corner piles sit beside the pyramid's top three rows, so the board has to be as wide as
+ * whichever is wider: the pyramid's base, or its third row with the corner piles either side --
+ * and in draw three, the waste's fan as well.
  * @param {number} width
  * @param {number} height
+ * @param {1|3} drawCount
  * @returns {Layout}
  */
-export function pyramidLayout(width, height) {
-  // Seven cards across the base, and a pyramid of seven half-overlapping rows over a row of piles.
-  const byWidth = width / (ROWS + (ROWS + 1) * GAP_X)
-  const tall = 1 + (ROWS - 1) * ROW_STEP + ROW_GAP + 1 + 2 * PAD_Y
+export function pyramidLayout(width, height, drawCount) {
+  const fan = drawCount === 3 ? 2 * WASTE_FAN : 0
+  // In card widths: the base, and the third row flanked by a corner of stock, waste and fan.
+  const base = ROWS + (ROWS - 1) * GAP_X
+  const corner = 2 + GAP_X + fan
+  const third = 3 + 2 * GAP_X + 2 * (corner + GAP_X)
+  const byWidth = width / (Math.max(base, third) + 2 * MARGIN_X)
+
+  const tall = 1 + (ROWS - 1) * ROW_STEP + 2 * PAD_Y
   const byHeight = height / (CARD_RATIO * tall)
+
   const cardW = Math.max(MIN_CARD_W, Math.min(byWidth, byHeight, MAX_CARD_W))
   const cardH = cardW * CARD_RATIO
   const gapX = cardW * GAP_X
@@ -75,11 +86,14 @@ export function pyramidLayout(width, height) {
     })
   })
 
-  const base = ROW_IDS[ROWS - 1]
-  const bottomY = originY + cardH * (1 + (ROWS - 1) * ROW_STEP + ROW_GAP)
-  piles.stock = { x: piles[base[0]].x, y: bottomY }
-  piles.waste = { x: piles[base[1]].x, y: bottomY }
-  piles[DISCARD_ID] = { x: piles[base[ROWS - 1]].x, y: bottomY }
+  // The corners hold to the edges of the space the pyramid is centred in, so on a wide board
+  // they stay near it rather than drifting off to the window's edges.
+  const span = Math.max(base, third) * cardW
+  const left = Math.max(cardW * MARGIN_X, (width - span) / 2)
+  const right = width - left - cardW
+  piles.stock = { x: left, y: originY }
+  piles.waste = { x: left + step, y: originY }
+  piles[DISCARD_ID] = { x: right, y: originY }
 
   return { cardW, cardH, gapX, fanUp: 0, fanDown: 0, wasteFan: cardW * WASTE_FAN, piles }
 }
@@ -150,13 +164,15 @@ export const pyramid = {
   setElapsed,
   forceWin,
 
-  computeLayout: (width, height) => pyramidLayout(width, height),
+  computeLayout: (width, height, /** @type {PyramidState} */ state) =>
+    pyramidLayout(width, height, state.drawCount),
   navigation: {
     getPile,
     topRow: [],
     columns: [],
     columnOf: {},
-    grid: [...ROW_IDS, ['stock', 'waste', DISCARD_ID]],
+    // The corner piles share the top row with the pyramid's peak.
+    grid: [['stock', 'waste', ...ROW_IDS[0], DISCARD_ID], ...ROW_IDS.slice(1)],
     start: ROW_IDS[ROWS - 1][0],
   },
   // Every pile shows just its top card, but for the waste, which fans its last three in draw three
