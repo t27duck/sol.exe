@@ -101,11 +101,42 @@ describe('removing cards', () => {
     expect(state.waste).toHaveLength(0)
   })
 
-  it('will not pair a covered card', () => {
+  it('pairs a free card with the card behind it that only it still covers', () => {
+    const state = emptyGame()
+    // Position 15 is overlapped by 21 and 22; 22 has gone, so only 21 is left on it.
+    state.pyramid[15] = [up(6, 'S')]
+    state.pyramid[21] = [up(7, 'H')]
+    expect(canMove(state, 't21', 't15')).toBe(true)
+    expect(move(state, 't21', 't15')).toBe(true)
+    expect(state.pyramid[15]).toHaveLength(0)
+    expect(state.pyramid[21]).toHaveLength(0)
+    undo(state)
+    expect(state.pyramid[15][0].id).toBe('6S')
+    expect(state.pyramid[21][0].id).toBe('7H')
+  })
+
+  it('will not pair a card still covered by another card as well', () => {
     const state = emptyGame()
     state.pyramid[15] = [up(6, 'S')]
     state.pyramid[21] = [up(7, 'H')]
+    state.pyramid[22] = [up(2, 'C')]
     expect(canMove(state, 't21', 't15')).toBe(false)
+  })
+
+  it('will not pair a card with one covered by some other card', () => {
+    const state = emptyGame()
+    // 15 is covered only by 22, so 21 -- which does not lie on it -- cannot reach it.
+    state.pyramid[15] = [up(6, 'S')]
+    state.pyramid[22] = [up(2, 'C')]
+    state.pyramid[23] = [up(7, 'H')]
+    expect(canMove(state, 't23', 't15')).toBe(false)
+  })
+
+  it('does not let the covered card be picked up first', () => {
+    const state = emptyGame()
+    state.pyramid[15] = [up(6, 'S')]
+    state.pyramid[21] = [up(7, 'H')]
+    expect(canMove(state, 't15', 't21')).toBe(false)
   })
 
   it('removes a King on its own', () => {
@@ -234,6 +265,13 @@ describe('the end of the game', () => {
     state.pyramid[22] = [up(3, 'S')]
     expect(isStuck(state)).toBe(true)
     state.waste = [up(11, 'H')]
+    expect(isStuck(state)).toBe(false)
+  })
+
+  it('is not stuck while a card can pair with the one it alone covers', () => {
+    const state = emptyGame({ maxPasses: 1 })
+    state.pyramid[15] = [up(6, 'S')]
+    state.pyramid[21] = [up(7, 'H')]
     expect(isStuck(state)).toBe(false)
   })
 

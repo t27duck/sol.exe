@@ -4,6 +4,8 @@
  * own.
  *
  * - A card is free once neither of the two cards overlapping it from the row below remains.
+ *   A free card may also pair with a card it alone still overlaps: the two leave together, so
+ *   nothing is left resting on a gap.
  * - The stock turns one or three cards at a time onto the waste, whose top card is free to pair
  *   as well.
  * - The waste can be turned back into the stock as many times as the game allows: once, three
@@ -165,6 +167,24 @@ export function isFree(state, position) {
 }
 
 /**
+ * Whether the only card still overlapping pyramid position `position` is the one at
+ * `coverer`: one of the two cards that lay on it has gone, and the other is that one.
+ * @param {PyramidState} state
+ * @param {number} position
+ * @param {number} coverer
+ */
+export function isCoveredOnlyBy(state, position, coverer) {
+  if (state.pyramid[position].length === 0) return false
+  const { row, place } = rowAndPlace(position)
+  if (row === ROWS - 1) return false
+  const left = positionOf(row + 1, place)
+  const right = positionOf(row + 1, place + 1)
+  if (coverer === left) return state.pyramid[right].length === 0 && state.pyramid[left].length > 0
+  if (coverer === right) return state.pyramid[left].length === 0 && state.pyramid[right].length > 0
+  return false
+}
+
+/**
  * Whether the top card of a pile is free to be removed.
  * @param {PyramidState} state
  * @param {string} fromId
@@ -192,7 +212,12 @@ export function canMove(state, fromId, toId, count = 1) {
 
   const card = /** @type {Card} */ (topOf(getPile(state, fromId)))
   if (pileKind(toId) === 'foundation') return card.rank === KING
-  if (!canTake(state, toId)) return false
+  // The partner must be free too -- or covered only by the card being played on it.
+  const through =
+    pileKind(fromId) === 'tableau' &&
+    pileKind(toId) === 'tableau' &&
+    isCoveredOnlyBy(state, Number(toId.slice(1)), Number(fromId.slice(1)))
+  if (!canTake(state, toId) && !through) return false
   const partner = /** @type {Card} */ (topOf(getPile(state, toId)))
   return card.rank + partner.rank === 13
 }
@@ -340,7 +365,8 @@ export function isStuck(state) {
   const free = ['waste', ...PYRAMID_IDS].filter((id) => canTake(state, id))
   for (const from of free) {
     if (canMove(state, from, DISCARD_ID)) return false
-    for (const to of free) {
+    // Any target, not just free ones: a card may pair with the one it alone covers.
+    for (const to of ['waste', ...PYRAMID_IDS]) {
       if (canMove(state, from, to)) return false
     }
   }

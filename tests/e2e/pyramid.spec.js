@@ -129,3 +129,32 @@ test('a win sweeps everything to the discard pile and offers another deal', asyn
   await expect(page.getByRole('dialog')).toContainText('You cleared the pyramid')
   expect(await discard(page)).toHaveLength(52)
 })
+
+test('a selected card pairs with the card behind it once nothing else covers that card', async ({ page }) => {
+  // 7H on the base row at 21, and 6S above it at 15. Of the two cards over 15, clear 22 away
+  // to the stock, so 21 is all that still covers it.
+  await page.evaluate(() => {
+    const { state } = globalThis.solitaire
+    const everywhere = [state.stock, ...state.pyramid]
+    for (const [id, position] of [['7H', 21], ['6S', 15]]) {
+      const home = everywhere.find((pile) => pile.some((card) => card.id === id))
+      const card = home.find((c) => c.id === id)
+      const swap = state.pyramid[position][0]
+      home[home.indexOf(card)] = swap
+      swap.faceUp = home !== state.stock
+      card.faceUp = true
+      state.pyramid[position] = [card]
+    }
+    const gone = state.pyramid[22].pop()
+    gone.faceUp = false
+    state.stock.push(gone)
+    globalThis.solitaire.refresh()
+  })
+  await page.waitForTimeout(250)
+
+  for (const id of ['7H', '6S']) {
+    const at = await cardPoint(page, id)
+    await page.mouse.click(at.x, at.y)
+  }
+  await expect.poll(() => discard(page)).toEqual(['7H', '6S'])
+})
