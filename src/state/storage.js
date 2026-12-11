@@ -5,9 +5,6 @@
  * None of that should stop a game of solitaire, so every access is guarded and failures simply
  * mean the app runs without persistence for that session.
  */
-import { serializeGame, deserializeGame } from '../engine/serialize.js'
-
-/** @typedef {import('../engine/game.js').GameState} GameState */
 /** @typedef {import('../engine/scoring.js').ScoringMode} ScoringMode */
 
 const KEYS = {
@@ -15,6 +12,14 @@ const KEYS = {
   stats: 'solexe.stats',
   game: 'solexe.game',
 }
+
+/**
+ * Each game keeps its own statistics and its own game in progress, so switching between them
+ * never costs the player a hand. Klondike, which came first, keeps the bare keys it always had.
+ * @param {string} base
+ * @param {string} gameId
+ */
+const keyFor = (base, gameId) => (gameId === 'klondike' ? base : `${base}.${gameId}`)
 
 /**
  * @typedef {object} Settings
@@ -26,6 +31,8 @@ const KEYS = {
  * @property {boolean} outlineDragging drag an outline instead of the card itself
  * @property {boolean} autoFinish play the rest of the game once no face-down cards remain
  * @property {string} cardBack slug of the chosen back, e.g. `robot`
+ * @property {string} game which solitaire is being played, e.g. `klondike`
+ * @property {number} spiderSuits how many suits Spider deals: 1, 2 or 4
  */
 
 /** @type {Settings} */
@@ -38,6 +45,8 @@ export const DEFAULT_SETTINGS = {
   outlineDragging: false,
   autoFinish: true,
   cardBack: 'fish-blue',
+  game: 'klondike',
+  spiderSuits: 1,
 }
 
 /**
@@ -148,30 +157,38 @@ export function saveSettings(settings) {
   write(KEYS.settings, settings)
 }
 
-/** @returns {Stats} */
-export function loadStats() {
-  return withDefaults(DEFAULT_STATS, read(KEYS.stats))
+/** @param {string} [gameId] @returns {Stats} */
+export function loadStats(gameId = 'klondike') {
+  return withDefaults(DEFAULT_STATS, read(keyFor(KEYS.stats, gameId)))
 }
 
-/** @param {Stats} stats */
-export function saveStats(stats) {
-  write(KEYS.stats, stats)
+/** @param {Stats} stats @param {string} [gameId] */
+export function saveStats(stats, gameId = 'klondike') {
+  write(keyFor(KEYS.stats, gameId), stats)
 }
 
-export function clearStats() {
-  remove(KEYS.stats)
+/** @param {string} [gameId] */
+export function clearStats(gameId = 'klondike') {
+  remove(keyFor(KEYS.stats, gameId))
 }
 
-/** @param {GameState} state */
-export function saveGame(state) {
-  write(KEYS.game, serializeGame(state))
+/**
+ * @param {string} gameId
+ * @param {unknown} snapshot the game as its own serializer wrote it
+ */
+export function saveGame(gameId, snapshot) {
+  write(keyFor(KEYS.game, gameId), snapshot)
 }
 
-/** @returns {GameState|null} */
-export function loadGame() {
-  return deserializeGame(read(KEYS.game))
+/**
+ * @param {string} gameId
+ * @returns {unknown} the raw snapshot, for the game's own deserializer to vet
+ */
+export function loadGame(gameId) {
+  return read(keyFor(KEYS.game, gameId))
 }
 
-export function clearGame() {
-  remove(KEYS.game)
+/** @param {string} gameId */
+export function clearGame(gameId) {
+  remove(keyFor(KEYS.game, gameId))
 }

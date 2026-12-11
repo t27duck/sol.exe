@@ -48,6 +48,25 @@ const MIN_CARD_W = 26
 const RESERVE_STEPS = 11
 
 /**
+ * The shape of a board: how many columns it has, which piles sit along the top row and over
+ * which column, and how long a column the cards are sized for.
+ * @typedef {object} LayoutSpec
+ * @property {number} columns
+ * @property {string[]} tableauIds the columns, left to right
+ * @property {Record<string, number>} topRow pile id to the column it sits over
+ * @property {number} reserveSteps see {@link RESERVE_STEPS}
+ */
+
+/** @type {LayoutSpec} */
+export const KLONDIKE_LAYOUT = {
+  columns: 7,
+  tableauIds: TABLEAU_IDS,
+  // Foundations occupy the right-hand four columns; column 2 is the gap Windows left.
+  topRow: { stock: 0, waste: 1, ...Object.fromEntries(FOUNDATION_IDS.map((id, index) => [id, index + 3])) },
+  reserveSteps: RESERVE_STEPS,
+}
+
+/**
  * @typedef {object} Layout
  * @property {number} cardW
  * @property {number} cardH
@@ -70,17 +89,20 @@ const stepsIn = (down, up) => down * FAN_DOWN_SHARE + Math.max(0, up - 1)
  * @param {number} width available board width in CSS pixels
  * @param {number} height available board height
  * @param {{ down: number, up: number }[]} columns how each tableau column is currently stacked
+ * @param {LayoutSpec} [spec] the board's shape; Klondike's unless a game says otherwise
  * @returns {Layout}
  */
-export function computeLayout(width, height, columns) {
+export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
   const steps = columns.reduce((most, { down, up }) => Math.max(most, stepsIn(down, up)), 0)
+  const count = spec.columns
+  const reserve = spec.reserveSteps
 
-  // Seven columns, six gaps between them, and half a gap of margin at each edge.
-  const byWidth = width / (7 + 8 * GAP_X)
+  // The columns, the gaps between them, and half a gap of margin at each edge.
+  const byWidth = width / (count + (count + 1) * GAP_X)
 
   // Top row + row gap + a reserve-length column at its tightest fan, plus padding above and
   // below. Note what is absent: `steps`. The card size answers to the viewport and nothing else.
-  const byHeight = height / (CARD_RATIO * (2 + 2 * PAD_Y + ROW_GAP + RESERVE_STEPS * FAN_UP_MIN))
+  const byHeight = height / (CARD_RATIO * (2 + 2 * PAD_Y + ROW_GAP + reserve * FAN_UP_MIN))
 
   const cardW = Math.max(MIN_CARD_W, Math.min(byWidth, byHeight, MAX_CARD_W))
   const cardH = cardW * CARD_RATIO
@@ -88,10 +110,10 @@ export function computeLayout(width, height, columns) {
   // A board wider than the columns need lets them spread out rather than huddle in the middle.
   const gapX = Math.min(
     cardW * GAP_X_MAX,
-    Math.max(cardW * GAP_X, (width - 7 * cardW) / 8),
+    Math.max(cardW * GAP_X, (width - count * cardW) / (count + 1)),
   )
 
-  const columnsWidth = 7 * cardW + 6 * gapX
+  const columnsWidth = count * cardW + (count - 1) * gapX
   const originX = Math.max(gapX / 2, (width - columnsWidth) / 2)
 
   // The tableau sits a fixed distance under the top row, whatever the board's height. A tall
@@ -108,22 +130,18 @@ export function computeLayout(width, height, columns) {
   const forFan = height - cardH * (2 + 2 * PAD_Y) - rowGap
   const fanUp = Math.min(
     cardH * FAN_UP_MAX,
-    Math.max(cardH * FAN_UP_FLOOR, forFan / Math.max(steps, RESERVE_STEPS)),
+    Math.max(cardH * FAN_UP_FLOOR, forFan / Math.max(steps, reserve)),
   )
 
   /** @param {number} column */
   const x = (column) => originX + column * (cardW + gapX)
 
   /** @type {Record<string, { x: number, y: number }>} */
-  const piles = {
-    stock: { x: x(0), y: originY },
-    waste: { x: x(1), y: originY },
+  const piles = {}
+  for (const [id, column] of Object.entries(spec.topRow)) {
+    piles[id] = { x: x(column), y: originY }
   }
-  // Foundations occupy the right-hand four columns; column 2 is the gap Windows left.
-  FOUNDATION_IDS.forEach((id, index) => {
-    piles[id] = { x: x(index + 3), y: originY }
-  })
-  TABLEAU_IDS.forEach((id, index) => {
+  spec.tableauIds.forEach((id, index) => {
     piles[id] = { x: x(index), y: tableauY }
   })
 
@@ -140,10 +158,11 @@ export function computeLayout(width, height, columns) {
 
 /**
  * Summarises the tableau for {@link computeLayout}, which only needs the shape of each column.
- * @param {import('../engine/game.js').GameState} state
+ * A game with no columns has nothing to summarise.
+ * @param {{ tableau?: import('../engine/deck.js').Card[][] }} state
  */
 export function columnProfile(state) {
-  return state.tableau.map((column) => ({
+  return (state.tableau ?? []).map((column) => ({
     down: column.filter((card) => !card.faceUp).length,
     up: column.filter((card) => card.faceUp).length,
   }))

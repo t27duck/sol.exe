@@ -2,9 +2,6 @@
  * The status bar: score, clock and game number on the left, and a line of commentary on the right.
  * Each of the three left-hand cells shows only when it has something to say.
  */
-import { displayScore } from '../engine/game.js'
-
-/** @typedef {import('../engine/game.js').GameState} GameState */
 
 /**
  * @param {number} seconds
@@ -41,26 +38,22 @@ export function createStatusBar(elements) {
     },
 
     /**
-     * @param {GameState} state
-     * @param {import('../state/storage.js').Settings} settings
-     * @param {number} vegasTotal balance carried in from previous Vegas games
+     * @param {object} shown
+     * @param {string|null} shown.score the score as the game words it, or `null` for none
+     * @param {number|null} shown.elapsed seconds on the clock, or `null` for an untimed game
+     * @param {number} shown.gameNumber
      */
-    update(state, settings, vegasTotal) {
-      const carried = settings.scoring === 'vegas' && settings.keepScore ? vegasTotal : 0
+    update({ score, elapsed, gameNumber }) {
+      elements.score.hidden = score === null
+      elements.score.textContent = score ?? ''
 
-      elements.score.hidden = settings.scoring === 'none'
-      elements.score.textContent =
-        settings.scoring === 'vegas'
-          ? `Score: $${displayScore(state, carried)}`
-          : `Score: ${displayScore(state)}`
+      elements.time.hidden = elapsed === null
+      elements.time.textContent = `Time: ${formatTime(elapsed ?? 0)}`
 
-      elements.time.hidden = !settings.timed
-      elements.time.textContent = `Time: ${formatTime(state.elapsed)}`
-
-      elements.game.textContent = `Game #${state.gameNumber}`
+      elements.game.textContent = `Game #${gameNumber}`
 
       // Lets a narrow screen drop the game number when the score or clock already needs the room.
-      elements.root.toggleAttribute('data-crowded', settings.scoring !== 'none' || settings.timed)
+      elements.root.toggleAttribute('data-crowded', score !== null || elapsed !== null)
     },
   }
 }

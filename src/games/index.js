@@ -1,0 +1,17 @@
+/**
+ * Every game the app can play, in the order the Game menu lists them.
+ */
+import { klondike } from './klondike.js'
+
+/** @typedef {import('./variant.js').Variant} Variant */
+
+/** @type {Variant[]} */
+export const VARIANTS = [klondike]
+
+/**
+ * @param {string} id
+ * @returns {Variant} the game with that id, or Klondike for an id this build does not know
+ */
+export function variantFor(id) {
+  return VARIANTS.find((variant) => variant.id === id) ?? klondike
+}
