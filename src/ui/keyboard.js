@@ -7,7 +7,7 @@
  * work. Each move is read out through a live region for screen readers.
  */
 import { cardName } from './assets.js'
-import { cursorOn, moveCursor, settle } from './cursor.js'
+import { cursorOn, moveCursor, settle, startPile } from './cursor.js'
 
 /** @typedef {any} GameState */
 /** @typedef {import('../games/variant.js').Variant} Variant */
@@ -35,7 +35,7 @@ export function createKeyboardController(options) {
   const getPile = (state, pileId) => getVariant().getPile(state, pileId)
 
   /** @type {Cursor} */
-  let cursor = cursorOn(getState(), nav().columns[0], nav())
+  let cursor = cursorOn(getState(), startPile(nav()), nav())
   let visible = false
 
   function draw() {
@@ -148,7 +148,7 @@ export function createKeyboardController(options) {
 
     /** Starts the cursor over for a new deal. */
     reset() {
-      cursor = cursorOn(getState(), nav().columns[0], nav())
+      cursor = cursorOn(getState(), startPile(nav()), nav())
       draw()
     },
   }

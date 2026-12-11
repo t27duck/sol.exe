@@ -70,6 +70,8 @@ keeps its own save and statistics, so switching from the Game menu never loses a
 - **Klondike** — `src/engine/game.js`, `src/games/klondike.js`
 - **Spider** — `src/engine/spider.js`, `src/games/spider.js`: one, two or four suits, chosen in
   Options
+- **Pyramid** — `src/engine/pyramid.js`, `src/games/pyramid.js`: pairs that add up to 13, Kings
+  on their own; once, three times or unlimited through the deck, chosen in Options
 
 ### Card art
 

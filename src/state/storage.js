@@ -33,6 +33,7 @@ const keyFor = (base, gameId) => (gameId === 'klondike' ? base : `${base}.${game
  * @property {string} cardBack slug of the chosen back, e.g. `robot`
  * @property {string} game which solitaire is being played, e.g. `klondike`
  * @property {number} spiderSuits how many suits Spider deals: 1, 2 or 4
+ * @property {number} pyramidPasses times through the deck Pyramid allows: 1, 3, or 0 for no limit
  */
 
 /** @type {Settings} */
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS = {
   cardBack: 'fish-blue',
   game: 'klondike',
   spiderSuits: 1,
+  pyramidPasses: 0,
 }
 
 /**

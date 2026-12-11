@@ -7,7 +7,7 @@
  */
 import { FOUNDATION_IDS, TABLEAU_IDS, getPile } from '../engine/game.js'
 
-/** @typedef {import('../engine/game.js').GameState} GameState */
+/** Any game's state: the cursor only reads it through `nav.getPile`. @typedef {any} GameState */
 /** @typedef {import('../engine/deck.js').Card} Card */
 
 /**
@@ -29,7 +29,40 @@ export const TOP_ROW = ['stock', 'waste', ...FOUNDATION_IDS]
  * @property {string[]} columns
  * @property {Record<string, number>} columnOf
  * @property {boolean} [rowBelow] the row is under the columns rather than over them
+ * @property {string[][]} [grid] for a board that is not columns at all -- a pyramid -- the
+ *   piles as rows of single cards, top to bottom. Left and right walk a row, up and down step
+ *   to the nearest pile in the next row. The column fields are then unused.
+ * @property {string} [start] where the cursor first appears; the first column by default
  */
+
+/** @param {Navigation} nav @returns {string} the pile the cursor starts on */
+export const startPile = (nav) => nav.start ?? nav.grid?.[0][0] ?? nav.columns[0]
+
+/**
+ * Arrow keys over a grid of piles. Rows are centred on each other, as a pyramid's are, so
+ * stepping up or down keeps to the pile nearest above or below.
+ * @param {any} state
+ * @param {Cursor} cursor
+ * @param {Direction} direction
+ * @param {Navigation} nav
+ * @param {string[][]} grid
+ */
+function moveOnGrid(state, cursor, direction, nav, grid) {
+  const row = grid.findIndex((piles) => piles.includes(cursor.pile))
+  if (row === -1) return cursorOn(state, startPile(nav), nav)
+  const place = grid[row].indexOf(cursor.pile)
+
+  if (direction === 'left' || direction === 'right') {
+    const piles = grid[row]
+    const step = direction === 'right' ? 1 : -1
+    return cursorOn(state, piles[(place + step + piles.length) % piles.length], nav)
+  }
+
+  const next = grid[row + (direction === 'down' ? 1 : -1)]
+  if (!next) return cursor
+  const nearest = Math.round(place + (next.length - grid[row].length) / 2)
+  return cursorOn(state, next[Math.max(0, Math.min(next.length - 1, nearest))], nav)
+}
 
 /**
  * Klondike's board. Column 2 has nothing over it.
@@ -71,6 +104,11 @@ export function cursorOn(state, pileId, nav = KLONDIKE_NAVIGATION) {
  * @returns {Cursor}
  */
 export function settle(state, cursor, nav = KLONDIKE_NAVIGATION) {
+  // On a grid every pile shows only its top card, so the cursor is always on that.
+  if (nav.grid) {
+    const known = nav.grid.some((piles) => piles.includes(cursor.pile))
+    return cursorOn(state, known ? cursor.pile : startPile(nav), nav)
+  }
   // A pile the board no longer has -- the game changed under the cursor -- starts it over.
   if (!nav.topRow.includes(cursor.pile) && !nav.columns.includes(cursor.pile)) {
     return cursorOn(state, nav.columns[0], nav)
@@ -92,6 +130,7 @@ export function settle(state, cursor, nav = KLONDIKE_NAVIGATION) {
  * @returns {Cursor}
  */
 export function moveCursor(state, cursor, direction, nav = KLONDIKE_NAVIGATION) {
+  if (nav.grid) return moveOnGrid(state, cursor, direction, nav, nav.grid)
   const onTop = nav.topRow.includes(cursor.pile)
   const pile = nav.getPile(state, cursor.pile)
 

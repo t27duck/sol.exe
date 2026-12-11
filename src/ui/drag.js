@@ -307,6 +307,13 @@ export function createDragController(options) {
 
     if (selection && selection.from !== pileId && dropSelectionOn(pileId)) return
 
+    // Some cards play the moment they are touched: a King in Pyramid, any playable card in
+    // TriPeaks. There is nothing to pick up first.
+    if (getVariant().tapPlay?.(state, pileId)) {
+      finish()
+      return
+    }
+
     if (selection && selection.from === pileId && selection.index === index) {
       clearSelection()
       return

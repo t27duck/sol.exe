@@ -254,3 +254,10 @@
 .board--instant .board__panel {
   transition: none;
 }
+
+/* --- Pyramid --------------------------------------------------------------------------- */
+
+/* A cleared place in the pyramid is simply gone; outlines there would only be a tangle of lines. */
+.board[data-game="pyramid"] .pile--tableau {
+  border-color: transparent;
+}
