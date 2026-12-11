@@ -6,7 +6,11 @@ import { createCascade } from '../../src/ui/winanim.js'
  * frames are fired by hand at whatever rate the test chooses, and every card the cascade draws
  * is recorded rather than painted.
  */
-function harness(count = 1) {
+/**
+ * @param {number} [count]
+ * @param {{ rightChance?: number }} [options] passed through to the cascade
+ */
+function harness(count = 1, options) {
   /** @type {FrameRequestCallback|null} */
   let pending = null
   /** @type {{ x: number, y: number }[]} */
@@ -49,6 +53,8 @@ function harness(count = 1) {
   cascade.start(
     Array.from({ length: count }, () => ({ image, x: 600, y: 50 })),
     layout,
+    undefined,
+    options,
   )
 
   return {
@@ -147,6 +153,13 @@ describe('the win cascade', () => {
     const right = harness().run(1000 / 60, 200)
     expect(left.x).toBeLessThan(600)
     expect(right.x).toBeGreaterThan(600)
+  })
+
+  it('lets a game ask for other odds of a card heading right', () => {
+    // A roll of 0.3 is well past the usual odds, so it goes left -- unless the odds are even.
+    vi.spyOn(Math, 'random').mockReturnValue(0.3)
+    expect(harness().run(1000 / 60, 200).x).toBeLessThan(600)
+    expect(harness(1, { rightChance: 0.5 }).run(1000 / 60, 200).x).toBeGreaterThan(600)
   })
 
   it('shows the card beneath on the foundation as each one leaves', () => {

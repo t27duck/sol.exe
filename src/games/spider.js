@@ -139,6 +139,10 @@ export const spider = {
     return cards
   },
 
+  // The finished suits launch from the middle of the board, not its right-hand edge, so the
+  // cards go either way at even odds.
+  cascadeRightChance: 0.5,
+
   // The score lives in the panel on the board, as it did in Windows.
   scoreText: () => null,
   panel: (/** @type {SpiderState} */ state) => [

@@ -283,7 +283,11 @@ export function createApp() {
       })
     }
 
-    return new Promise((resolve) => cascade.start(cards, layout, () => resolve(undefined)))
+    return new Promise((resolve) =>
+      cascade.start(cards, layout, () => resolve(undefined), {
+        rightChance: variant.cascadeRightChance,
+      }),
+    )
   }
 
   /**

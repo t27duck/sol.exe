@@ -81,6 +81,8 @@
  * @property {Navigation} navigation
  * @property {(layout: Layout, pileId: string, pile: Card[], state: any) => { x: number, y: number }[]} cardOffsets
  * @property {(state: any) => Card[]} cascadeCards the win cascade's cards, in launch order
+ * @property {number} [cascadeRightChance] the odds, 0 to 1, that a cascading card heads right;
+ *   most go left unless a game says otherwise
  *
  * @property {(state: any, settings: Settings, stats: Stats) => string|null} scoreText `null` hides the score
  * @property {(state: any) => string} winMessage
