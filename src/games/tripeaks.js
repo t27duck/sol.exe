@@ -24,6 +24,7 @@ import {
 import { deserializeTriPeaks, serializeTriPeaks } from '../engine/tripeaks-serialize.js'
 import { CARD_RATIO } from '../ui/layout.js'
 import { fieldset } from '../ui/dialogs.js'
+import { gatheredCascade, gatheredOffsets, gatheredOrder, withGatherPiles } from './gather.js'
 
 /** @typedef {import('./variant.js').Variant} Variant */
 /** @typedef {import('../engine/tripeaks.js').TriPeaksState} TriPeaksState */
@@ -127,7 +128,11 @@ export const tripeaks = {
   setElapsed,
   forceWin,
 
-  computeLayout: (width, height) => tripeaksLayout(width, height),
+  computeLayout(width, height, /** @type {TriPeaksState} */ state) {
+    const layout = tripeaksLayout(width, height)
+    // Won, the cards are put away into four suit piles across the top for the cascade.
+    return state.status === 'won' ? withGatherPiles(layout, width) : layout
+  },
   navigation: {
     getPile,
     topRow: [],
@@ -141,9 +146,14 @@ export const tripeaks = {
     },
     start: ROW_IDS[3][0],
   },
-  cardOffsets: (_layout, _pileId, pile) => pile.map(() => ({ x: 0, y: 0 })),
-  // The waste's top card first, and on down; then anything the stock still held.
-  cascadeCards: (/** @type {TriPeaksState} */ state) => [...state.waste].reverse().concat([...state.stock].reverse()),
+  cardOffsets: (layout, pileId, pile, /** @type {TriPeaksState} */ state) =>
+    state.status === 'won' ? gatheredOffsets(layout, pileId, pile) : pile.map(() => ({ x: 0, y: 0 })),
+  stackOrder: (/** @type {TriPeaksState} */ state) =>
+    state.status === 'won' ? gatheredOrder(tripeaks.allCards(state)) : null,
+  // The suit piles sit in the middle of the board, not at its right-hand edge, so the cards go
+  // either way at even odds, as Spider's do.
+  cascadeRightChance: 0.5,
+  cascadeCards: (/** @type {TriPeaksState} */ state) => gatheredCascade(tripeaks.allCards(state)),
 
   // The score lives on the board, left of the stock, as it did in Windows. Once no move is left
   // the game is over, and it shows what the game ends on, cards left on the peaks taken off.

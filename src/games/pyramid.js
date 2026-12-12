@@ -27,6 +27,7 @@ import { KING } from '../engine/deck.js'
 import { deserializePyramid, serializePyramid } from '../engine/pyramid-serialize.js'
 import { CARD_RATIO, cardOffsets } from '../ui/layout.js'
 import { field, fieldset } from '../ui/dialogs.js'
+import { gatheredCascade, gatheredOffsets, gatheredOrder, withGatherPiles } from './gather.js'
 
 /** @typedef {import('./variant.js').Variant} Variant */
 /** @typedef {import('../engine/pyramid.js').PyramidState} PyramidState */
@@ -164,8 +165,11 @@ export const pyramid = {
   setElapsed,
   forceWin,
 
-  computeLayout: (width, height, /** @type {PyramidState} */ state) =>
-    pyramidLayout(width, height, state.drawCount),
+  computeLayout(width, height, /** @type {PyramidState} */ state) {
+    const layout = pyramidLayout(width, height, state.drawCount)
+    // Won, the cards are put away into four suit piles across the top for the cascade.
+    return state.status === 'won' ? withGatherPiles(layout, width) : layout
+  },
   navigation: {
     getPile,
     topRow: [],
@@ -177,12 +181,17 @@ export const pyramid = {
   },
   // Every pile shows just its top card, but for the waste, which fans its last three in draw three
   // the way Klondike's does.
-  cardOffsets: (layout, pileId, pile, /** @type {PyramidState} */ state) =>
-    pileId === 'waste'
-      ? cardOffsets(layout, pileId, pile, state.drawCount)
-      : pile.map(() => ({ x: 0, y: 0 })),
-  // The discard pile's top card first, and down through the pile.
-  cascadeCards: (/** @type {PyramidState} */ state) => [...state.discard].reverse(),
+  cardOffsets(layout, pileId, pile, /** @type {PyramidState} */ state) {
+    if (state.status === 'won') return gatheredOffsets(layout, pileId, pile)
+    if (pileId === 'waste') return cardOffsets(layout, pileId, pile, state.drawCount)
+    return pile.map(() => ({ x: 0, y: 0 }))
+  },
+  stackOrder: (/** @type {PyramidState} */ state) =>
+    state.status === 'won' ? gatheredOrder(pyramid.allCards(state)) : null,
+  // The suit piles sit in the middle of the board, not at its right-hand edge, so the cards go
+  // either way at even odds, as Spider's do.
+  cascadeRightChance: 0.5,
+  cascadeCards: (/** @type {PyramidState} */ state) => gatheredCascade(pyramid.allCards(state)),
 
   scoreText: (/** @type {PyramidState} */ state) => `Score: ${state.score}`,
   winMessage: (/** @type {PyramidState} */ state) =>

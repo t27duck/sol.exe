@@ -212,6 +212,9 @@ export function createBoard(elements) {
       const instant = elements.board.classList.contains('board--instant')
 
       let z = 1
+      // A game may stack its cards in an order of its own, such as sorted onto suit piles.
+      const order = game.stackOrder?.(state)
+      const restack = order ? new Map(order.map((id, index) => [id, index + 1])) : null
       for (const pileId of game.pileIds) {
         const origin = next.piles[pileId]
         const pileElement = pileElements.get(pileId)
@@ -237,9 +240,11 @@ export function createBoard(elements) {
           else if ((changedPile || dropped) && moved) element.classList.add('card--moving')
 
           place(element, x, y)
-          element.dataset.z = String(z)
+          const depth = restack?.get(card.id) ?? z
+          z++
+          element.dataset.z = String(depth)
           const lift = element.classList.contains('card--moving') ? IN_FLIGHT_Z : 0
-          element.style.zIndex = String(lift + z++)
+          element.style.zIndex = String(lift + depth)
           element.classList.toggle('card--down', !card.faceUp)
           element.dataset.pile = pileId
           element.dataset.index = String(index)

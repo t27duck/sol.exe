@@ -236,6 +236,8 @@ function finish(state, record) {
   if (isWon(state)) {
     state.status = 'won'
     record.won = true
+    // The game is over with cards still in the stock; show them, as everything is put away.
+    for (const card of state.stock) card.faceUp = true
   }
   state.moves++
   state.started = true
@@ -350,7 +352,10 @@ export function undo(state) {
   }
 
   state.score -= record.scoreDelta
-  if (record.won) state.status = 'playing'
+  if (record.won) {
+    state.status = 'playing'
+    for (const card of state.stock) card.faceUp = false
+  }
   return true
 }
 

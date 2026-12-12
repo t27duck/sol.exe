@@ -57,6 +57,15 @@ const RENDER_SCALE_CAP = 1.5
 const REFERENCE_BOARD = { width: 1280, height: 650 }
 
 /**
+ * Whether two cards rest on the same pile. Within half a pixel rather than exactly: a position
+ * worked out as a pile's origin plus an offset to somewhere else can land a hair off one worked
+ * out from another origin, and the cards would then be taken for two piles.
+ * @param {{ x: number, y: number }} a
+ * @param {{ x: number, y: number }} b
+ */
+const samePlace = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5
+
+/**
  * @param {HTMLCanvasElement} canvas
  * @param {HTMLElement} boardElement
  */
@@ -170,7 +179,7 @@ export function createCascade(canvas, boardElement) {
    * @param {typeof waiting[number]} launched
    */
   function uncover(context, launched) {
-    const beneath = waiting.find((card) => card.x === launched.x && card.y === launched.y)
+    const beneath = waiting.find((card) => samePlace(card, launched))
     if (beneath) paintAtRest(context, beneath)
   }
 
@@ -265,11 +274,11 @@ export function createCascade(canvas, boardElement) {
 
       waiting = cards.map((card) => ({ ...card }))
       // The top card of each foundation is the first one waiting at its position.
-      const painted = new Set()
+      /** @type {typeof waiting} */
+      const painted = []
       for (const card of waiting) {
-        const key = `${card.x},${card.y}`
-        if (painted.has(key)) continue
-        painted.add(key)
+        if (painted.some((top) => samePlace(top, card))) continue
+        painted.push(card)
         paintAtRest(context, card)
       }
       lastFrame = null
