@@ -1,8 +1,13 @@
 # SOL.EXE
 
-Klondike solitaire for the web, built to play the way Windows Solitaire did: draw one or three,
-Standard and Vegas scoring, a timed game with the end-of-game bonus, the eight original card
-backs, and the bouncing-card cascade when you win.
+Solitaire for the web, built to play the way the Windows versions did. Four games share the
+same cards, the eight original card backs, and the bouncing-card cascade when you win:
+
+- **Klondike**: draw one or three, Standard and Vegas scoring, and a timed game with the
+  end-of-game bonus.
+- **Spider**: one, two or four suits, laid out like Windows 98's.
+- **Pyramid**: clear pairs that add up to 13, laid out like the Windows 3.1 Tut's Tomb.
+- **TriPeaks**: clear three peaks in runs, with the classic Windows scoring.
 
 It installs to a device as a web app and, once loaded, works with no network at all. The same
 board plays on a desktop, and on a phone held either way up.
@@ -100,11 +105,24 @@ the history if the derivation is ever wanted: `git log --diff-filter=D -- script
 
 ## Playing
 
+Choose the game from the bottom of the **Game** menu. Each game keeps its own hand in progress
+and its own statistics, so switching never loses a game.
+
 - **Drag** a card or a run of cards where you want it.
 - **Double-click** or **right-click** a card to send it to a foundation.
 - **Tap** a card and then tap where it should go — the way to play on a touch screen.
 - Click the deck to turn cards; click the empty deck to turn the waste back over.
 - `F2` deals a new game, `Ctrl+Z` takes a move back.
+
+How each game differs:
+
+- **Spider**: clicking the deck deals a card onto every column, which needs every column
+  filled. A finished run of King down to Ace is put away by itself.
+- **Pyramid**: select two uncovered cards that add up to 13 to clear them, or a King on its
+  own. A card may be paired with the one covering it when that is the only card in its way.
+- **TriPeaks**: tap an uncovered card one above or below the top of the waste to play it; King
+  and Ace count as neighbours. A run scores 1, 2, 3 and on, and turning the deck starts it
+  again.
 
 ### Keyboard
 
@@ -122,16 +140,22 @@ Mouse and keyboard share one selection, so cards picked up with one can be put d
 other. Every move is read out to screen readers, along with undo, the game finishing itself and
 the win. With the system's reduced-motion setting on, a win skips the bouncing-card cascade.
 
-Once no face-down cards remain, the game plays the rest out for you. Turn off **Auto-finish** in
-the Options dialog to play those last cards yourself.
+In Klondike, once no face-down cards remain, the game plays the rest out for you. Turn off
+**Auto-finish** in the Options dialog to play those last cards yourself.
 
 ### Menus
 
 **Game** — Deal, Undo, Select Game (deal a specific numbered game again), Deck (choose one of the
-eight card backs), Options, Statistics.
+eight card backs), Options, Statistics, and the four games to switch between.
 **Help** — About.
 
-Options covers draw one or three, Standard / Vegas / no scoring, carrying the Vegas balance
-between games, the timed game, the status bar, dragging an outline instead of the cards, and
-auto-finish. Everything is remembered in local storage, along with your statistics and the game
-you are in the middle of.
+Options covers the current game's settings and a few shared ones:
+
+- **Klondike**: draw one or three; Standard, Vegas or no scoring; carrying the Vegas balance
+  between games; and auto-finish.
+- **Spider**: one, two or four suits.
+- **Pyramid**: draw one or three, and once, three times or unlimited through the deck.
+- **Every game**: the timed game, the status bar, and dragging an outline instead of the cards.
+
+Everything is remembered in local storage, along with your statistics and the game you are in
+the middle of.
