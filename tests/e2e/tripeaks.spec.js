@@ -91,7 +91,10 @@ test('the stock turns a card onto the waste and ends the run', async ({ page }) 
     return { stock: state.stock.length, run: state.run }
   })
   expect(state).toEqual({ stock: 22, run: 0 })
+  // One for the card played, five off for the turn of the stock.
+  await expect(page.locator('#status-score')).toHaveText('Score: -4')
   await page.keyboard.press('Control+z')
+  await expect(page.locator('#status-score')).toHaveText('Score: 1')
   expect(await page.evaluate(() => globalThis.solitaire.state.run)).toBe(1)
 })
 

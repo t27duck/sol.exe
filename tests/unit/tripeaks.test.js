@@ -3,12 +3,15 @@ import { createCard } from '../../src/engine/deck.js'
 import {
   ACROSS,
   COVERED_BY,
+  DRAW_SCORE,
+  LAST_PEAK_BONUS,
   PEAK_BONUS,
   SIZE,
   areNeighbours,
   canMove,
   createTriPeaks,
   draw,
+  finalScore,
   forceWin,
   isStuck,
   move,
@@ -99,7 +102,7 @@ describe('playing a card', () => {
 })
 
 describe('scoring', () => {
-  it('scores a run 1, 2, 3, and starts again after a turn of the stock', () => {
+  it('scores a run 1, 2, 3, and a turn of the stock costs 5 and starts it again', () => {
     const state = emptyGame()
     state.waste = [up(5, 'S')]
     state.stock = [down(9, 'C')]
@@ -114,17 +117,34 @@ describe('scoring', () => {
     expect(state.score).toBe(1 + 2 + 3)
     draw(state)
     expect(state.run).toBe(0)
+    expect(state.score).toBe(1 + 2 + 3 + DRAW_SCORE)
     move(state, 't21')
-    expect(state.score).toBe(1 + 2 + 3 + 1)
+    expect(state.score).toBe(1 + 2 + 3 + DRAW_SCORE + 1)
   })
 
-  it('adds a bonus for clearing a peak', () => {
+  it('pays 15 for each of the first two peaks and 30 for the third', () => {
     const state = emptyGame()
     state.waste = [up(5, 'S')]
-    state.peaks[0] = [up(6, 'H')]
-    state.peaks[1] = [up(2, 'H')] // keeps the game from being won
-    move(state, 't0')
+    state.peaks[1] = [up(6, 'H')]
+    state.peaks[0] = [up(7, 'H')]
+    state.peaks[2] = [up(8, 'H')]
+    move(state, 't1')
     expect(state.score).toBe(1 + PEAK_BONUS)
+    move(state, 't0')
+    expect(state.score).toBe(1 + PEAK_BONUS + 2 + PEAK_BONUS)
+    move(state, 't2')
+    expect(state.score).toBe(1 + PEAK_BONUS + 2 + PEAK_BONUS + 3 + LAST_PEAK_BONUS)
+    expect(state.status).toBe('won')
+  })
+
+  it('takes 5 off the final score for every card left on the peaks', () => {
+    const state = emptyGame()
+    state.score = 40
+    state.peaks[18] = [up(9, 'H')]
+    state.peaks[19] = [up(10, 'H')]
+    expect(finalScore(state)).toBe(30)
+    state.peaks = state.peaks.map(() => [])
+    expect(finalScore(state)).toBe(40)
   })
 })
 

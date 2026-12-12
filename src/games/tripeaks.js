@@ -10,6 +10,7 @@ import {
   canTake,
   createTriPeaks,
   draw,
+  finalScore,
   forceWin,
   getPile,
   isStuck,
@@ -141,9 +142,12 @@ export const tripeaks = {
   // The waste's top card first, and on down; then anything the stock still held.
   cascadeCards: (/** @type {TriPeaksState} */ state) => [...state.waste].reverse().concat([...state.stock].reverse()),
 
-  scoreText: (/** @type {TriPeaksState} */ state) => `Score: ${state.score}`,
+  // Once no move is left the game is over, and the score shows what it ends on, cards left
+  // on the peaks taken off.
+  scoreText: (/** @type {TriPeaksState} */ state) =>
+    `Score: ${isStuck(state) ? finalScore(state) : state.score}`,
   winMessage: (/** @type {TriPeaksState} */ state) => `You cleared all three peaks with ${state.score} points. Deal again?`,
-  bestScore: (/** @type {TriPeaksState} */ state) => state.score,
+  bestScore: finalScore,
 
   options: {
     build: (_settings, common) => [fieldset('Options', common)],

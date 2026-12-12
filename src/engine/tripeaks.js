@@ -8,9 +8,11 @@
  *   King and Ace count as neighbours, so a run can wrap round.
  * - The stock turns one card onto the waste at a time, once through. One card starts the waste.
  *
- * Scoring follows a run: each card played scores one more than the last (1, 2, 3...) until a
- * card is turned from the stock, which starts the count again. Clearing a peak's top card
- * scores a bonus. Every change records how to undo itself, points and run included.
+ * Scoring is Windows': each card played in a run scores one more than the last (1, 2, 3...);
+ * turning a card from the stock costs 5 and starts the run again. Clearing the first two peaks
+ * pays 15 each, and the third 30. A game that ends with cards still on the peaks loses 5 for
+ * each of them -- see {@link finalScore}. The score may go below zero. Every change records how
+ * to undo itself, points and run included.
  */
 import { ACE, KING, createDeck } from './deck.js'
 import { createRng, randomGameNumber, shuffle } from './rng.js'
@@ -52,6 +54,9 @@ export const SIZE = 28
 export const PEAK_IDS = Array.from({ length: SIZE }, (_, index) => `t${index}`)
 
 export const PEAK_BONUS = 15
+export const LAST_PEAK_BONUS = 30
+export const DRAW_SCORE = -5
+export const LEFT_OVER_SCORE = -5 // for each card still on the peaks when a game ends unfinished
 
 /**
  * @param {number} position
@@ -244,7 +249,11 @@ export function move(state, fromId, toId = 'waste', count = 1) {
   const run = state.run
   state.run++
   let scoreDelta = state.run
-  if (rowAndPlace(position).row === 0) scoreDelta += PEAK_BONUS
+  if (rowAndPlace(position).row === 0) {
+    // The peak cards are the first row; this one is gone now, so count what is left of them.
+    const standing = ROW_SIZES[0] - [0, 1, 2].filter((peak) => state.peaks[peak].length === 0).length
+    scoreDelta += standing === 0 ? LAST_PEAK_BONUS : PEAK_BONUS
+  }
   state.score += scoreDelta
 
   finish(state, { kind: 'play', from: fromId, flipped, run, scoreDelta })
@@ -261,7 +270,7 @@ export function play(state, fromId) {
 }
 
 /**
- * Turns the next card of the stock onto the waste, ending the run.
+ * Turns the next card of the stock onto the waste, at a cost, ending the run.
  * @param {TriPeaksState} state
  */
 export function draw(state) {
@@ -271,7 +280,8 @@ export function draw(state) {
   state.waste.push(card)
   const run = state.run
   state.run = 0
-  finish(state, { kind: 'draw', run, scoreDelta: 0 })
+  state.score += DRAW_SCORE
+  finish(state, { kind: 'draw', run, scoreDelta: DRAW_SCORE })
   return true
 }
 
@@ -305,6 +315,16 @@ export function undo(state) {
 export function isStuck(state) {
   if (state.status !== 'playing' || state.stock.length > 0) return false
   return !PEAK_IDS.some((id) => canMove(state, id))
+}
+
+/**
+ * The score a game ends on: as it stands, less 5 for every card still on the peaks if they
+ * were not cleared.
+ * @param {TriPeaksState} state
+ */
+export function finalScore(state) {
+  const left = state.peaks.filter((pile) => pile.length > 0).length
+  return state.score + left * LEFT_OVER_SCORE
 }
 
 /** @param {TriPeaksState} state @param {number} seconds */
