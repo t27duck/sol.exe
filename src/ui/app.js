@@ -150,13 +150,7 @@ export function createApp() {
     board.setup(variant, state)
     const layout = variant.computeLayout(bounds.width, bounds.height, state)
     board.render(state, layout)
-    board.markPlayable((cardId) => {
-      const element = board.elementFor(cardId)
-      const pileId = element?.dataset.pile
-      if (!pileId || variant.pileKind(pileId) === 'stock') return false
-      const count = variant.getPile(state, pileId).length - Number(element?.dataset.index)
-      return variant.canTake(state, pileId, count)
-    })
+    markPlayable()
     updateStatus()
     keys?.sync()
 
@@ -165,6 +159,28 @@ export function createApp() {
       void elements.board.offsetWidth
       elements.board.classList.remove('board--instant')
     }
+  }
+
+  /**
+   * Points the cursor at every card worth clicking: those that can be picked up, and -- while
+   * something is held -- the cards it could be played onto, which may be ones that cannot be
+   * picked up themselves, such as a Pyramid card behind the one selected.
+   */
+  function markPlayable() {
+    const held = drag.selection
+    board.markPlayable((cardId) => {
+      const element = board.elementFor(cardId)
+      const pileId = element?.dataset.pile
+      // A board still holding the last game's cards, mid-switch, has piles this game lacks.
+      if (!pileId || !variant.pileIds.includes(pileId)) return false
+      if (variant.pileKind(pileId) === 'stock') return false
+      const pile = variant.getPile(state, pileId)
+      const index = Number(element?.dataset.index)
+      if (variant.canTake(state, pileId, pile.length - index)) return true
+      // A destination is its top card.
+      if (!held || index !== pile.length - 1) return false
+      return variant.canMove(state, held.from, pileId, held.cards.length)
+    })
   }
 
   /** The single funnel every game change passes through. */
@@ -376,6 +392,8 @@ export function createApp() {
     if (id === variant.id) return
     stopAutoFinish()
     cascade.stop()
+    // Put down anything held while the cards still belong to the game they came from.
+    drag.clearSelection()
     save()
 
     variant = variantFor(id)
@@ -386,7 +404,6 @@ export function createApp() {
     recorded = state.status === 'won'
     celebrated = state.status === 'won'
     autoFinishHeld = null
-    drag.clearSelection()
     applyTitle()
     // The new game's piles go straight to where they belong, rather than flying in from the old.
     render({ animate: false })
@@ -409,6 +426,7 @@ export function createApp() {
     },
     onSendToFoundation: (pileId) => variant.sendToFoundation(state, pileId),
     onChange: apply,
+    onSelect: markPlayable,
     isBlocked: () => cascade.running,
   })
 

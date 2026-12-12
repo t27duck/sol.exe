@@ -27,6 +27,7 @@ const DOUBLE_TAP_MS = 320
  * @param {() => void} options.onDraw
  * @param {(pileId: string) => boolean} options.onSendToFoundation
  * @param {() => void} options.onChange called after anything that alters the game
+ * @param {() => void} [options.onSelect] called when cards are picked up or put back
  * @param {() => boolean} options.isBlocked true while something else owns the board, such as
  *   the win cascade
  */
@@ -57,6 +58,7 @@ export function createDragController(options) {
   function clearSelection() {
     selection = null
     board.setSelection([])
+    options.onSelect?.()
   }
 
   function finish() {
@@ -321,6 +323,7 @@ export function createDragController(options) {
 
     selection = { from: pileId, index, cards: runFrom(pileId, index) }
     board.setSelection(selection.cards)
+    options.onSelect?.()
   }
 
   /**

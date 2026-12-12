@@ -152,9 +152,16 @@ test('a selected card pairs with the card behind it once nothing else covers tha
   })
   await page.waitForTimeout(250)
 
-  for (const id of ['7H', '6S']) {
-    const at = await cardPoint(page, id)
-    await page.mouse.click(at.x, at.y)
-  }
+  const behind = page.locator('.card[data-card="6S"]')
+  // Covered, it cannot be picked up, so the pointer does not offer it...
+  await expect(behind).not.toHaveClass(/card--playable/)
+
+  const front = await cardPoint(page, '7H')
+  await page.mouse.click(front.x, front.y)
+  // ...until the card it can pair with is held.
+  await expect(behind).toHaveClass(/card--playable/)
+
+  const at = await cardPoint(page, '6S')
+  await page.mouse.click(at.x, at.y)
   await expect.poll(() => discard(page)).toEqual(['7H', '6S'])
 })
