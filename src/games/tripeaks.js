@@ -30,17 +30,17 @@ import { fieldset } from '../ui/dialogs.js'
 /** @typedef {import('../ui/layout.js').Layout} Layout */
 
 /** All as fractions of the card width or height, as in `layout.js`. */
-const GAP_X = 0.06 // between cards side by side, of card width
-const MARGIN_X = 0.12 // at each side of the board, of card width
+const GAP_X = 0 // between cards side by side: as in Windows, the base runs edge to edge
+const MARGIN_X = 0.06 // at each side of the board, of card width
 const PAD_Y = 0.1 // above and below, of card height
-const ROW_STEP = 0.5 // how far each row of the peaks sits below the last, of card height
-const ROW_GAP = 0.35 // between the base and the stock and waste, of card height
+const ROW_STEP = 0.43 // how far each row of the peaks sits below the last, of card height
+const ROW_GAP = 0.13 // between the base and the stock and waste, of card height
 const MAX_CARD_W = 170
 const MIN_CARD_W = 26
 
-/** Where the stock and waste sit, in the same card steps as the peaks: either side of centre. */
-const STOCK_ACROSS = 3.5
-const WASTE_ACROSS = 5.5
+/** Where the stock and waste sit, in the same card steps as the peaks: under the base's 4th and 7th cards. */
+const STOCK_ACROSS = 3
+const WASTE_ACROSS = 6
 
 /** The peaks' rows, top to bottom, as pile ids. */
 const ROW_IDS = ROW_SIZES.map((size, row) =>
@@ -48,8 +48,8 @@ const ROW_IDS = ROW_SIZES.map((size, row) =>
 )
 
 /**
- * Three peaks across the top, their base ten cards wide, and the stock and waste centred
- * beneath.
+ * Windows' board: three peaks across the top, their base ten cards wide and edge to edge, the
+ * stock and waste just beneath it, and the score to the left of the stock.
  * @param {number} width
  * @param {number} height
  * @returns {Layout}
@@ -79,7 +79,10 @@ export function tripeaksLayout(width, height) {
   piles.stock = { x: x(STOCK_ACROSS), y: bottomY }
   piles.waste = { x: x(WASTE_ACROSS), y: bottomY }
 
-  return { cardW, cardH, gapX, fanUp: 0, fanDown: 0, wasteFan: 0, piles }
+  // The score and cards left, in the room left of the stock.
+  const panel = { x: x(0), y: bottomY, width: x(STOCK_ACROSS) - x(0) - cardW * 0.1, height: cardH }
+
+  return { cardW, cardH, gapX, fanUp: 0, fanDown: 0, wasteFan: 0, piles, panel }
 }
 
 /** @param {string} pileId */
@@ -142,10 +145,13 @@ export const tripeaks = {
   // The waste's top card first, and on down; then anything the stock still held.
   cascadeCards: (/** @type {TriPeaksState} */ state) => [...state.waste].reverse().concat([...state.stock].reverse()),
 
-  // Once no move is left the game is over, and the score shows what it ends on, cards left
-  // on the peaks taken off.
-  scoreText: (/** @type {TriPeaksState} */ state) =>
-    `Score: ${isStuck(state) ? finalScore(state) : state.score}`,
+  // The score lives on the board, left of the stock, as it did in Windows. Once no move is left
+  // the game is over, and it shows what the game ends on, cards left on the peaks taken off.
+  scoreText: () => null,
+  panel: (/** @type {TriPeaksState} */ state) => [
+    ['Score:', String(isStuck(state) ? finalScore(state) : state.score)],
+    ['Cards left:', String(state.stock.length)],
+  ],
   winMessage: (/** @type {TriPeaksState} */ state) => `You cleared all three peaks with ${state.score} points. Deal again?`,
   bestScore: finalScore,
 

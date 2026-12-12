@@ -234,7 +234,7 @@ describe('the keyboard cursor on the peaks', () => {
 
   it('reaches the stock and waste from the base', () => {
     expect(at('t21', 'down')).toBe('stock')
-    expect(at('t24', 'down')).toBe('waste')
+    expect(at('t25', 'down')).toBe('waste')
     expect(at('stock', 'right')).toBe('waste')
   })
 })

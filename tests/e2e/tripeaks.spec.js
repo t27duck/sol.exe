@@ -57,7 +57,7 @@ test('tapping a card one away from the waste plays it', async ({ page }) => {
   const at = await cardPoint(page, '6H')
   await page.mouse.click(at.x, at.y)
   await expect.poll(() => wasteTop(page)).toBe('6H')
-  await expect(page.locator('#status-score')).toHaveText('Score: 1')
+  await expect(page.locator('.board__panel')).toContainText('Score:1')
 })
 
 test('a card that is not one away stays put', async ({ page }) => {
@@ -92,9 +92,11 @@ test('the stock turns a card onto the waste and ends the run', async ({ page }) 
   })
   expect(state).toEqual({ stock: 22, run: 0 })
   // One for the card played, five off for the turn of the stock.
-  await expect(page.locator('#status-score')).toHaveText('Score: -4')
+  await expect(page.locator('.board__panel')).toContainText('Score:-4')
+  await expect(page.locator('.board__panel')).toContainText('Cards left:22')
   await page.keyboard.press('Control+z')
-  await expect(page.locator('#status-score')).toHaveText('Score: 1')
+  await expect(page.locator('.board__panel')).toContainText('Score:1')
+  await expect(page.locator('.board__panel')).toContainText('Cards left:23')
   expect(await page.evaluate(() => globalThis.solitaire.state.run)).toBe(1)
 })
 
