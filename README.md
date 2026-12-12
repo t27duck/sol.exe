@@ -73,6 +73,8 @@ keeps its own save and statistics, so switching from the Game menu never loses a
 - **Pyramid** — `src/engine/pyramid.js`, `src/games/pyramid.js`: pairs that add up to 13, Kings
   on their own; draw one or three, and once, three times or unlimited through the deck, chosen
   in Options
+- **TriPeaks** — `src/engine/tripeaks.js`, `src/games/tripeaks.js`: play cards one above or below
+  the waste, King and Ace wrapping round
 
 ### Card art
 

@@ -32,6 +32,9 @@ export const TOP_ROW = ['stock', 'waste', ...FOUNDATION_IDS]
  * @property {string[][]} [grid] for a board that is not columns at all -- a pyramid -- the
  *   piles as rows of single cards, top to bottom. Left and right walk a row, up and down step
  *   to the nearest pile in the next row. The column fields are then unused.
+ * @property {Record<string, number>} [across] for a grid whose rows are not simply centred on
+ *   each other, each pile's position across the board; up and down then go to the pile nearest
+ *   it in the next row
  * @property {string} [start] where the cursor first appears; the first column by default
  */
 
@@ -60,6 +63,14 @@ function moveOnGrid(state, cursor, direction, nav, grid) {
 
   const next = grid[row + (direction === 'down' ? 1 : -1)]
   if (!next) return cursor
+  const across = nav.across
+  if (across) {
+    const here = across[cursor.pile]
+    const closest = next.reduce((best, id) =>
+      Math.abs(across[id] - here) < Math.abs(across[best] - here) ? id : best,
+    )
+    return cursorOn(state, closest, nav)
+  }
   const nearest = Math.round(place + (next.length - grid[row].length) / 2)
   return cursorOn(state, next[Math.max(0, Math.min(next.length - 1, nearest))], nav)
 }

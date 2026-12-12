@@ -4,11 +4,12 @@
 import { klondike } from './klondike.js'
 import { pyramid } from './pyramid.js'
 import { spider } from './spider.js'
+import { tripeaks } from './tripeaks.js'
 
 /** @typedef {import('./variant.js').Variant} Variant */
 
 /** @type {Variant[]} */
-export const VARIANTS = [klondike, spider, pyramid]
+export const VARIANTS = [klondike, spider, pyramid, tripeaks]
 
 /**
  * @param {string} id

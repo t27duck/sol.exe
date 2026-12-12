@@ -271,3 +271,10 @@
   border: calc(var(--card-w) * 0.07) solid rgb(0 255 0 / 0.45);
   border-radius: 50%;
 }
+
+/* --- TriPeaks -------------------------------------------------------------------------- */
+
+/* As in Pyramid, a cleared place in the peaks is simply gone. */
+.board[data-game="tripeaks"] .pile--tableau {
+  border-color: transparent;
+}
