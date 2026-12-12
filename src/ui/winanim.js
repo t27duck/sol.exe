@@ -21,8 +21,11 @@
 const GRAVITY = 0.28
 const BOUNCE = 0.82
 
-/** Most cards head off to the left, as they did in Windows; now and then one goes right. */
-const RIGHT_CHANCE = 0.15
+/**
+ * Most cards head off to the left, as they did in Windows; now and then one goes right. A game
+ * whose cards start nearer the middle of the board can ask for different odds.
+ */
+export const RIGHT_CHANCE = 0.15
 
 /**
  * The motion constants above are per frame at 60 frames a second. Each step scales them by how
@@ -54,6 +57,15 @@ const RENDER_SCALE_CAP = 1.5
 const REFERENCE_BOARD = { width: 1280, height: 650 }
 
 /**
+ * Whether two cards rest on the same pile. Within half a pixel rather than exactly: a position
+ * worked out as a pile's origin plus an offset to somewhere else can land a hair off one worked
+ * out from another origin, and the cards would then be taken for two piles.
+ * @param {{ x: number, y: number }} a
+ * @param {{ x: number, y: number }} b
+ */
+const samePlace = (a, b) => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5
+
+/**
  * @param {HTMLCanvasElement} canvas
  * @param {HTMLElement} boardElement
  */
@@ -78,6 +90,8 @@ export function createCascade(canvas, boardElement) {
   let width = 0
   let height = 0
   let cardW = 0
+  /** The odds the running cascade sends a card right. */
+  let rightChance = RIGHT_CHANCE
   let cardH = 0
   let scaleX = 1
   let scaleY = 1
@@ -165,7 +179,7 @@ export function createCascade(canvas, boardElement) {
    * @param {typeof waiting[number]} launched
    */
   function uncover(context, launched) {
-    const beneath = waiting.find((card) => card.x === launched.x && card.y === launched.y)
+    const beneath = waiting.find((card) => samePlace(card, launched))
     if (beneath) paintAtRest(context, beneath)
   }
 
@@ -182,7 +196,7 @@ export function createCascade(canvas, boardElement) {
     if (flying.length === 0 && waiting.length > 0) {
       const card = /** @type {typeof waiting[number]} */ (waiting.shift())
       uncover(context, card)
-      const direction = Math.random() < RIGHT_CHANCE ? 1 : -1
+      const direction = Math.random() < rightChance ? 1 : -1
       flying.push({
         sprite: card.sprite ?? rasterise(card.image),
         x: card.x,
@@ -235,10 +249,13 @@ export function createCascade(canvas, boardElement) {
      * @param {{ image: HTMLImageElement, x: number, y: number }[]} cards in launch order
      * @param {Layout} layout
      * @param {() => void} [whenDone]
+     * @param {{ rightChance?: number }} [options] `rightChance`: the odds, 0 to 1, that a card
+     *   heads right rather than left
      */
-    start(cards, layout, whenDone) {
+    start(cards, layout, whenDone, options = {}) {
       stop()
       onFinish = whenDone ?? null
+      rightChance = options.rightChance ?? RIGHT_CHANCE
 
       ratio = Math.min(window.devicePixelRatio || 1, RENDER_SCALE_CAP)
       // The canvas fills the board's padding box, which is the border-box bounds less the border.
@@ -257,11 +274,11 @@ export function createCascade(canvas, boardElement) {
 
       waiting = cards.map((card) => ({ ...card }))
       // The top card of each foundation is the first one waiting at its position.
-      const painted = new Set()
+      /** @type {typeof waiting} */
+      const painted = []
       for (const card of waiting) {
-        const key = `${card.x},${card.y}`
-        if (painted.has(key)) continue
-        painted.add(key)
+        if (painted.some((top) => samePlace(top, card))) continue
+        painted.push(card)
         paintAtRest(context, card)
       }
       lastFrame = null

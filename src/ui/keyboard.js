@@ -6,12 +6,11 @@
  * hidden until a key is used and put away again when the board is touched, the way focus rings
  * work. Each move is read out through a live region for screen readers.
  */
-import { getPile } from '../engine/game.js'
 import { cardName } from './assets.js'
-import { pileLabel } from './board.js'
-import { cursorOn, moveCursor, settle } from './cursor.js'
+import { cursorOn, moveCursor, settle, startPile } from './cursor.js'
 
-/** @typedef {import('../engine/game.js').GameState} GameState */
+/** @typedef {any} GameState */
+/** @typedef {import('../games/variant.js').Variant} Variant */
 /** @typedef {import('./cursor.js').Cursor} Cursor */
 /** @typedef {import('./cursor.js').Direction} Direction */
 
@@ -25,14 +24,18 @@ const ARROWS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDow
  * @param {ReturnType<typeof import('./board.js').createBoard>} options.board
  * @param {ReturnType<typeof import('./drag.js').createDragController>} options.drag
  * @param {() => GameState} options.getState
+ * @param {() => Variant} options.getVariant
  * @param {() => boolean} options.isBlocked true while the board is not the player's, such as
  *   during the win cascade or with a menu open
  */
 export function createKeyboardController(options) {
-  const { boardElement, board, drag, getState, isBlocked } = options
+  const { boardElement, board, drag, getState, getVariant, isBlocked } = options
+  const nav = () => getVariant().navigation
+  /** @param {GameState} state @param {string} pileId */
+  const getPile = (state, pileId) => getVariant().getPile(state, pileId)
 
   /** @type {Cursor} */
-  let cursor = cursorOn(getState(), 't0')
+  let cursor = cursorOn(getState(), startPile(nav()), nav())
   let visible = false
 
   function draw() {
@@ -46,7 +49,7 @@ export function createKeyboardController(options) {
   /** What the cursor is on, and what is being held, in words. */
   function describe() {
     const pile = getPile(getState(), cursor.pile)
-    const label = pileLabel(cursor.pile)
+    const label = getVariant().pileLabel(cursor.pile)
 
     let where
     if (cursor.pile === 'stock') where = pile.length ? `${label}, ${pile.length} cards` : `${label}, empty`
@@ -93,7 +96,7 @@ export function createKeyboardController(options) {
     if (direction) {
       event.preventDefault()
       // The first press only brings the cursor out, so the player sees where they start.
-      if (visible) cursor = moveCursor(getState(), cursor, direction)
+      if (visible) cursor = moveCursor(getState(), cursor, direction, nav())
       show()
       announce()
       return
@@ -103,7 +106,7 @@ export function createKeyboardController(options) {
       event.preventDefault()
       show()
       drag.activate(cursor.pile, cursor.index)
-      cursor = settle(getState(), cursor)
+      cursor = settle(getState(), cursor, nav())
       draw()
       announce()
       return
@@ -114,7 +117,7 @@ export function createKeyboardController(options) {
       show()
       const top = getPile(getState(), cursor.pile).length - 1
       if (cursor.index === top) drag.sendHome(cursor.pile)
-      cursor = settle(getState(), cursor)
+      cursor = settle(getState(), cursor, nav())
       draw()
       announce()
       return
@@ -139,13 +142,13 @@ export function createKeyboardController(options) {
   return {
     /** Keeps the cursor on a real card after the game changes. Call after every render. */
     sync() {
-      cursor = settle(getState(), cursor)
+      cursor = settle(getState(), cursor, nav())
       draw()
     },
 
     /** Starts the cursor over for a new deal. */
     reset() {
-      cursor = cursorOn(getState(), 't0')
+      cursor = cursorOn(getState(), startPile(nav()), nav())
       draw()
     },
   }

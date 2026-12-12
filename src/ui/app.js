@@ -4,21 +4,7 @@
  * Anything that changes the game goes through `apply()`, which is the single place that saves,
  * re-renders and checks for a win -- so no code path can quietly forget one of the three.
  */
-import {
-  FOUNDATION_IDS,
-  canAutoFinish,
-  canTake,
-  createGame,
-  autoFinishStep,
-  draw,
-  forceWin,
-  getPile,
-  isStuck,
-  move,
-  sendToFoundation,
-  setElapsed,
-  undo,
-} from '../engine/game.js'
+import { VARIANTS, variantFor } from '../games/index.js'
 import { randomGameNumber, MAX_GAME_NUMBER } from '../engine/rng.js'
 import {
   DEFAULT_SETTINGS,
@@ -36,13 +22,13 @@ import { createBoard } from './board.js'
 import { createDragController } from './drag.js'
 import { createKeyboardController } from './keyboard.js'
 import { createAnnouncer } from './announce.js'
-import { confirmDialog, field, fieldset, showDialog, showMessage } from './dialogs.js'
-import { columnProfile, computeLayout } from './layout.js'
+import { confirmDialog, field, showDialog, showMessage } from './dialogs.js'
 import { createMenuBar } from './menu.js'
 import { createStatusBar, formatTime } from './statusbar.js'
 import { createCascade } from './winanim.js'
 
-/** @typedef {import('../engine/game.js').GameState} GameState */
+/** @typedef {import('../games/variant.js').BaseState & Record<string, any>} GameState */
+/** @typedef {import('../games/variant.js').Variant} Variant */
 
 /** How fast the auto-finish plays the last cards home. */
 const AUTO_FINISH_MS = 110
@@ -74,10 +60,13 @@ export function createApp() {
     game: /** @type {HTMLElement} */ (document.getElementById('status-game')),
     message: /** @type {HTMLElement} */ (document.getElementById('status-message')),
     announcer: /** @type {HTMLElement} */ (document.getElementById('announcer')),
+    title: /** @type {HTMLElement} */ (document.querySelector('.titlebar__text')),
   }
 
   let settings = loadSettings()
-  let stats = loadStats()
+  /** @type {Variant} */
+  let variant = variantFor(settings.game)
+  let stats = loadStats(variant.id)
 
   const board = createBoard(elements)
   const status = createStatusBar({
@@ -109,21 +98,40 @@ export function createApp() {
    * @type {string|null}
    */
   let autoFinishHeld = null
+  /** A one-off word for the status bar, such as why the stock would not deal. */
+  let notice = ''
 
-  /** Picks up where the player left off, or deals a fresh game with the current settings. */
+  /**
+   * Picks up where the player left off in the current game, or deals a fresh one with the
+   * current settings.
+   * @returns {GameState}
+   */
   function restoreOrDeal() {
-    const saved = loadGame()
+    const saved = variant.deserialize(loadGame(variant.id))
     if (saved) {
       // The saved game's own rules win: changing them mid-game would rewrite history.
-      settings = { ...settings, drawCount: saved.drawCount, scoring: saved.scoring, timed: saved.timed }
+      settings = { ...settings, ...variant.rulesOf(saved) }
       return saved
     }
-    return createGame({
-      gameNumber: randomGameNumber(),
-      drawCount: settings.drawCount,
-      scoring: settings.scoring,
-      timed: settings.timed,
+    return variant.deal(settings, randomGameNumber())
+  }
+
+  function save() {
+    saveGame(variant.id, variant.serialize(state))
+  }
+
+  function updateStatus() {
+    status.update({
+      score: variant.scoreText(state, settings, stats),
+      elapsed: state.timed ? state.elapsed : null,
+      gameNumber: state.gameNumber,
     })
+  }
+
+  /** Dresses the window for the game being played. */
+  function applyTitle() {
+    elements.title.textContent = variant.title
+    document.title = variant.title
   }
 
   // --- rendering -------------------------------------------------------------------------
@@ -139,16 +147,11 @@ export function createApp() {
     const instant = options.animate === false
     if (instant) elements.board.classList.add('board--instant')
 
-    const layout = computeLayout(bounds.width, bounds.height, columnProfile(state))
-    board.render(state, layout, settings)
-    board.markPlayable((cardId) => {
-      const element = board.elementFor(cardId)
-      const pileId = element?.dataset.pile
-      if (!pileId || pileId === 'stock') return false
-      const count = getPile(state, pileId).length - Number(element?.dataset.index)
-      return canTake(state, pileId, count)
-    })
-    status.update(state, settings, stats.vegasTotal)
+    board.setup(variant, state)
+    const layout = variant.computeLayout(bounds.width, bounds.height, state)
+    board.render(state, layout)
+    markPlayable()
+    updateStatus()
     keys?.sync()
 
     if (instant) {
@@ -158,9 +161,31 @@ export function createApp() {
     }
   }
 
+  /**
+   * Points the cursor at every card worth clicking: those that can be picked up, and -- while
+   * something is held -- the cards it could be played onto, which may be ones that cannot be
+   * picked up themselves, such as a Pyramid card behind the one selected.
+   */
+  function markPlayable() {
+    const held = drag.selection
+    board.markPlayable((cardId) => {
+      const element = board.elementFor(cardId)
+      const pileId = element?.dataset.pile
+      // A board still holding the last game's cards, mid-switch, has piles this game lacks.
+      if (!pileId || !variant.pileIds.includes(pileId)) return false
+      if (variant.pileKind(pileId) === 'stock') return false
+      const pile = variant.getPile(state, pileId)
+      const index = Number(element?.dataset.index)
+      if (variant.canTake(state, pileId, pile.length - index)) return true
+      // A destination is its top card.
+      if (!held || index !== pile.length - 1) return false
+      return variant.canMove(state, held.from, pileId, held.cards.length)
+    })
+  }
+
   /** The single funnel every game change passes through. */
   function apply() {
-    saveGame(state)
+    save()
     render()
     updateClock()
 
@@ -172,11 +197,16 @@ export function createApp() {
       return
     }
 
-    if (settings.autoFinish && canAutoFinish(state) && autoFinishHeld !== positionKey(state)) {
+    if (
+      settings.autoFinish &&
+      variant.canAutoFinish?.(state) &&
+      autoFinishHeld !== positionKey(state)
+    ) {
       startAutoFinish()
     }
-    else if (isStuck(state)) status.setMessage('No more moves — press F2 to deal again.')
-    else status.setMessage('')
+    else if (variant.isStuck(state)) status.setMessage('No more moves — press F2 to deal again.')
+    else status.setMessage(notice)
+    notice = ''
   }
 
   // --- the clock -------------------------------------------------------------------------
@@ -190,9 +220,9 @@ export function createApp() {
     const shouldRun = state.started && state.status === 'playing' && !document.hidden
     if (shouldRun && clock === null) {
       clock = window.setInterval(() => {
-        setElapsed(state, state.elapsed + 1)
-        status.update(state, settings, stats.vegasTotal)
-        saveGame(state)
+        variant.setElapsed(state, state.elapsed + 1)
+        updateStatus()
+        save()
       }, 1000)
     } else if (!shouldRun && clock !== null) {
       window.clearInterval(clock)
@@ -221,8 +251,9 @@ export function createApp() {
     } else {
       stats.streak = 0
     }
-    if (state.scoring === 'standard') stats.bestScore = Math.max(stats.bestScore, state.score)
-    saveStats(stats)
+    const best = variant.bestScore(state)
+    if (best !== null) stats.bestScore = Math.max(stats.bestScore, best)
+    saveStats(stats, variant.id)
   }
 
   async function finishGame() {
@@ -231,55 +262,65 @@ export function createApp() {
     updateClock()
     status.setMessage('You win!')
 
+    const won = state
     await playCascade()
+    // The game may have moved on while the cards settled: undone, redealt, or switched away from.
+    if (state !== won || state.status !== 'won') return
 
-    const again = await confirmDialog(
-      'Solitaire',
-      state.scoring === 'vegas'
-        ? `You win! Final score $${state.score}. Deal again?`
-        : `You win with ${state.score} points. Deal again?`,
-      'Deal',
-    )
+    const again = await confirmDialog(variant.title, variant.winMessage(state), 'Deal')
     if (again) newGame()
   }
 
   /** @returns {Promise<void>} resolves when the cascade has run its course */
-  function playCascade() {
-    const layout = board.layout
+  async function playCascade() {
     // Cards flying and bouncing across the whole board is exactly the motion this setting asks
     // to be spared; the cards stay on their foundations and the deal-again dialog comes up.
-    if (!layout || reducedMotion.matches) return Promise.resolve()
+    if (!board.layout || reducedMotion.matches) return
+
+    // Let the winning move land first -- and in Spider, the finished suits rise into place --
+    // or the cascade would snatch the cards from mid-air.
+    await Promise.allSettled(
+      elements.cards.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    )
+    // Waiting gave the player time to deal again or take the move back.
+    const layout = board.layout
+    if (!layout || state.status !== 'won' || cascade.running) return
 
     /** @type {{ image: HTMLImageElement, x: number, y: number }[]} */
     const cards = []
-    // Kings first, then queens, and so on -- taking one from each foundation in turn.
-    for (let depth = 12; depth >= 0; depth--) {
-      for (const pileId of FOUNDATION_IDS) {
-        const card = getPile(state, pileId)[depth]
-        if (!card) continue
-        const element = board.elementFor(card.id)
-        const image = element?.querySelector('img')
-        if (!element || !image) continue
-        cards.push({
-          image: /** @type {HTMLImageElement} */ (image),
-          x: Number.parseFloat(element.style.getPropertyValue('--x')),
-          y: Number.parseFloat(element.style.getPropertyValue('--y')),
-        })
-      }
+    for (const card of variant.cascadeCards(state)) {
+      const element = board.elementFor(card.id)
+      const image = element?.querySelector('img')
+      if (!element || !image) continue
+      cards.push({
+        image: /** @type {HTMLImageElement} */ (image),
+        x: Number.parseFloat(element.style.getPropertyValue('--x')),
+        y: Number.parseFloat(element.style.getPropertyValue('--y')),
+      })
     }
 
-    return new Promise((resolve) => cascade.start(cards, layout, resolve))
+    return new Promise((resolve) =>
+      cascade.start(cards, layout, () => resolve(undefined), {
+        rightChance: variant.cascadeRightChance,
+      }),
+    )
   }
 
   /**
-   * Identifies a position by what is on the foundations and tableau. The stock and waste are
-   * left out on purpose: auto-finish has already turned through every card in them, so only a
-   * move on the table can give it something new to play.
+   * Identifies a position by what is on the table. The stock and waste are left out on purpose:
+   * auto-finish has already turned through every card in them, so only a move on the table can
+   * give it something new to play.
    * @param {GameState} game
    */
   function positionKey(game) {
-    return [...game.foundations, ...game.tableau]
-      .map((pile) => pile.map((card) => (card.faceUp ? card.id : `-${card.id}`)).join(','))
+    return variant.pileIds
+      .filter((id) => variant.pileKind(id) !== 'stock' && variant.pileKind(id) !== 'waste')
+      .map((id) =>
+        variant
+          .getPile(game, id)
+          .map((card) => (card.faceUp ? card.id : `-${card.id}`))
+          .join(','),
+      )
       .join('|')
   }
 
@@ -288,13 +329,13 @@ export function createApp() {
     announce('Playing out the remaining cards')
     const context = { idle: 0 }
     autoFinish = window.setInterval(() => {
-      if (!autoFinishStep(state, context)) {
+      if (!variant.autoFinishStep?.(state, context)) {
         stopAutoFinish()
         autoFinishHeld = positionKey(state)
         apply()
         return
       }
-      saveGame(state)
+      save()
       render()
     }, AUTO_FINISH_MS)
   }
@@ -322,10 +363,7 @@ export function createApp() {
 
     if (state.started) {
       recordResult(state.status === 'won')
-      if (state.scoring === 'vegas' && settings.keepScore) {
-        stats.vegasTotal += state.score
-        saveStats(stats)
-      }
+      if (variant.settle?.(state, settings, stats)) saveStats(stats, variant.id)
     }
   }
 
@@ -338,15 +376,38 @@ export function createApp() {
     recorded = false
     celebrated = false
     autoFinishHeld = null
-    state = createGame({
-      gameNumber: gameNumber ?? randomGameNumber(),
-      drawCount: settings.drawCount,
-      scoring: settings.scoring,
-      timed: settings.timed,
-    })
+    state = variant.deal(settings, gameNumber ?? randomGameNumber())
     drag.clearSelection()
     keys?.reset()
-    clearGame()
+    clearGame(variant.id)
+    apply()
+  }
+
+  /**
+   * Puts the current game away and picks up the chosen one where it was left. Nothing is lost
+   * or counted: each game keeps its own save, so switching back resumes the hand.
+   * @param {string} id
+   */
+  function switchGame(id) {
+    if (id === variant.id) return
+    stopAutoFinish()
+    cascade.stop()
+    // Put down anything held while the cards still belong to the game they came from.
+    drag.clearSelection()
+    save()
+
+    variant = variantFor(id)
+    settings = { ...settings, game: variant.id }
+    stats = loadStats(variant.id)
+    state = restoreOrDeal()
+    saveSettings(settings)
+    recorded = state.status === 'won'
+    celebrated = state.status === 'won'
+    autoFinishHeld = null
+    applyTitle()
+    // The new game's piles go straight to where they belong, rather than flying in from the old.
+    render({ animate: false })
+    keys?.reset()
     apply()
   }
 
@@ -356,14 +417,16 @@ export function createApp() {
     boardElement: elements.board,
     board,
     getState: () => state,
+    getVariant: () => variant,
     getSettings: () => settings,
-    onMove: (from, to, count) => move(state, from, to, count),
+    onMove: (from, to, count) => variant.move(state, from, to, count),
     onDraw: () => {
       if (cascade.running) return
-      draw(state)
+      if (!variant.draw(state)) notice = variant.drawRefusal?.(state) ?? ''
     },
-    onSendToFoundation: (pileId) => sendToFoundation(state, pileId),
+    onSendToFoundation: (pileId) => variant.sendToFoundation(state, pileId),
     onChange: apply,
+    onSelect: markPlayable,
     isBlocked: () => cascade.running,
   })
 
@@ -374,7 +437,7 @@ export function createApp() {
   function undoMove() {
     if (cascade.running) return
     stopAutoFinish()
-    if (!undo(state)) return
+    if (!variant.undo(state)) return
     announce('Move undone')
     // Taking a winning move back puts the game back in play, cascade and all.
     if (state.status === 'playing') celebrated = false
@@ -388,7 +451,7 @@ export function createApp() {
     stopAutoFinish()
     cascade.stop()
     drag.clearSelection()
-    forceWin(state)
+    variant.forceWin(state)
     // The game is left unstarted, which keeps it out of the statistics and the Vegas balance;
     // marking it recorded makes sure of it.
     recorded = true
@@ -402,23 +465,13 @@ export function createApp() {
   async function openOptions() {
     const body = document.createElement('form')
 
-    const draws = fieldset('Draw', [
-      field('radio', 'draw', 'Draw one', settings.drawCount === 1, '1'),
-      field('radio', 'draw', 'Draw three', settings.drawCount === 3, '3'),
-    ])
-    const scoring = fieldset('Scoring', [
-      field('radio', 'scoring', 'Standard', settings.scoring === 'standard', 'standard'),
-      field('radio', 'scoring', 'Vegas', settings.scoring === 'vegas', 'vegas'),
-      field('radio', 'scoring', 'None', settings.scoring === 'none', 'none'),
-    ])
-    const extras = fieldset('Options', [
+    // The controls every game has; each game decides where among its own they go.
+    const common = [
       field('checkbox', 'timed', 'Timed game', settings.timed),
       field('checkbox', 'statusBar', 'Status bar', settings.statusBar),
       field('checkbox', 'outlineDragging', 'Outline dragging', settings.outlineDragging),
-      field('checkbox', 'autoFinish', 'Auto-finish', settings.autoFinish),
-      field('checkbox', 'keepScore', 'Keep score (Vegas)', settings.keepScore),
-    ])
-    body.append(draws, scoring, extras)
+    ]
+    body.append(...variant.options.build(settings, common))
 
     const answer = await showDialog({
       title: 'Options',
@@ -435,26 +488,19 @@ export function createApp() {
       /** @type {HTMLInputElement} */ (body.querySelector(`input[name="${name}"]:checked`))?.value
     /** @param {string} name */
     const checkbox = (name) =>
-      /** @type {HTMLInputElement} */ (body.querySelector(`input[name="${name}"]`)).checked
+      /** @type {HTMLInputElement} */ (body.querySelector(`input[name="${name}"]`))?.checked ?? false
 
+    /** @type {import('../state/storage.js').Settings} */
     const next = {
       ...settings,
-      drawCount: /** @type {1|3} */ (radio('draw') === '3' ? 3 : 1),
-      scoring: /** @type {import('../engine/scoring.js').ScoringMode} */ (
-        radio('scoring') ?? settings.scoring
-      ),
       timed: checkbox('timed'),
       statusBar: checkbox('statusBar'),
       outlineDragging: checkbox('outlineDragging'),
-      autoFinish: checkbox('autoFinish'),
-      keepScore: checkbox('keepScore'),
+      ...variant.options.read({ radio, checkbox }, settings),
     }
 
-    // Draw count, scoring and the timer are baked into a deal, so changing them needs a new one.
-    const needsDeal =
-      next.drawCount !== settings.drawCount ||
-      next.scoring !== settings.scoring ||
-      next.timed !== settings.timed
+    // Some settings are baked into a deal, so changing them needs a new one.
+    const needsDeal = variant.dealSettings.some((key) => next[key] !== settings[key])
 
     if (needsDeal && state.started && state.status === 'playing') {
       const confirmed = await confirmDialog(
@@ -560,8 +606,8 @@ export function createApp() {
     if (answer === 'reset') {
       const confirmed = await confirmDialog('Statistics', 'Clear all statistics?', 'Reset')
       if (!confirmed) return
-      clearStats()
-      stats = loadStats()
+      clearStats(variant.id)
+      stats = loadStats(variant.id)
       render()
     }
   }
@@ -604,15 +650,17 @@ export function createApp() {
   function openAbout() {
     const body = document.createElement('div')
     body.innerHTML =
-      '<p style="margin-top:0"><strong>SOL.EXE</strong><br>Klondike solitaire, the way Windows played it.</p>' +
+      '<p style="margin-top:0"><strong>SOL.EXE</strong><br><span data-blurb></span></p>' +
       '<p>Drag a card, or double-click and right-click to send it home. ' +
       'On a touch screen, tap a card and then tap where it should go.</p>' +
       '<p>Card faces are public-domain artwork. Card backs and the icon are the original ' +
       'pixel art, rebuilt as vectors.</p>'
+    const blurb = body.querySelector('[data-blurb]')
+    if (blurb) blurb.textContent = variant.blurb
     const number = document.createElement('p')
     number.textContent = `Game #${state.gameNumber}`
     body.append(number)
-    return showDialog({ title: 'About Solitaire', body })
+    return showDialog({ title: `About ${variant.title}`, body })
   }
 
   // --- menus and keys --------------------------------------------------------------------
@@ -630,12 +678,23 @@ export function createApp() {
         { label: 'Options…', action: openOptions },
         { separator: true },
         { label: 'Statistics…', action: openStatistics },
+        // Only worth a section once there is more than one game to choose from.
+        ...(VARIANTS.length > 1
+          ? [
+              { separator: true },
+              ...VARIANTS.map((game) => ({
+                label: game.name,
+                checked: game.id === variant.id,
+                action: () => switchGame(game.id),
+              })),
+            ]
+          : []),
       ],
     },
     {
       id: 'help',
       label: 'Help',
-      items: () => [{ label: 'About Solitaire…', action: openAbout }],
+      items: () => [{ label: `About ${variant.title}…`, action: openAbout }],
     },
   ])
 
@@ -645,6 +704,7 @@ export function createApp() {
     board,
     drag,
     getState: () => state,
+    getVariant: () => variant,
     isBlocked: () => cascade.running || menus.isOpen,
   })
 
@@ -689,20 +749,25 @@ export function createApp() {
 
   // Leaving the page: iOS Safari often skips `beforeunload`, and a page that is hidden may be
   // thrown away without warning, so save at each of these chances.
-  window.addEventListener('beforeunload', () => saveGame(state))
-  window.addEventListener('pagehide', () => saveGame(state))
+  window.addEventListener('beforeunload', save)
+  window.addEventListener('pagehide', save)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveGame(state)
+    if (document.hidden) save()
     updateClock()
   })
 
   status.setVisible(settings.statusBar)
   board.applySettings(settings)
+  applyTitle()
   apply()
   render({ animate: false })
 
   return {
     newGame,
+    switchGame,
+    get variant() {
+      return variant
+    },
     /** Re-reads the game and redraws. Public so a test can set a position up and hand back. */
     refresh: apply,
     get state() {

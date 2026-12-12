@@ -215,3 +215,80 @@
     transition-duration: 1ms;
   }
 }
+
+/* --- Spider ---------------------------------------------------------------------------- */
+
+/* Finished suits overlap one another, so their empty outlines would only be a tangle of lines. */
+.board[data-game="spider"] .pile--foundation {
+  border-color: transparent;
+}
+
+/* The score box between the finished suits and the stock, as Windows drew it. */
+.board__panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3em;
+  box-sizing: border-box;
+  border: 1px solid #000000;
+  background: color-mix(in srgb, var(--felt), #000000 12%);
+  color: #ffffff;
+  font-size: clamp(10px, calc(var(--card-w) * 0.15), 18px);
+  transform: translate3d(var(--x), var(--y), 0);
+  transition: transform var(--deal-ms, 180ms) ease-out;
+}
+
+.board__panel[hidden] {
+  display: none;
+}
+
+.board__panel-row {
+  display: grid;
+  grid-template-columns: 5em 3em;
+}
+
+.board--instant .board__panel {
+  transition: none;
+}
+
+/* --- Pyramid --------------------------------------------------------------------------- */
+
+/* A cleared place in the pyramid is simply gone; outlines there would only be a tangle of lines. */
+.board[data-game="pyramid"] .pile--tableau {
+  border-color: transparent;
+}
+
+/* An empty waste or discard pile is marked with a ring, as Tut's Tomb marked it. */
+.board[data-game="pyramid"] .pile--waste::after,
+.board[data-game="pyramid"] .pile--foundation::after {
+  content: "";
+  position: absolute;
+  inset: 22% 10%;
+  border: calc(var(--card-w) * 0.07) solid rgb(0 255 0 / 0.45);
+  border-radius: 50%;
+}
+
+/* --- TriPeaks -------------------------------------------------------------------------- */
+
+/* As in Pyramid, a cleared place in the peaks is simply gone. */
+.board[data-game="tripeaks"] .pile--tableau {
+  border-color: transparent;
+}
+
+/* The score and cards left sit straight on the felt beside the stock, with no box round them. */
+.board[data-game="tripeaks"] .board__panel {
+  align-items: flex-start;
+  justify-content: space-evenly;
+  border: none;
+  background: none;
+  padding-left: 0.4em;
+}
+
+.board[data-game="tripeaks"] .board__panel-row {
+  grid-template-columns: auto auto;
+  gap: 0.5em;
+}

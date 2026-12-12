@@ -7,9 +7,8 @@
  * usable without a steady hand. The keyboard drives the same selection through `activate`, so
  * cards picked up one way can be put down the other.
  */
-import { canMove, canTake, getPile, pileKind } from '../engine/game.js'
-
-/** @typedef {import('../engine/game.js').GameState} GameState */
+/** @typedef {any} GameState */
+/** @typedef {import('../games/variant.js').Variant} Variant */
 
 /** How far a pointer may travel before the gesture counts as a drag rather than a tap. */
 const DRAG_THRESHOLD = 6
@@ -22,16 +21,24 @@ const DOUBLE_TAP_MS = 320
  * @param {HTMLElement} options.boardElement
  * @param {ReturnType<typeof import('./board.js').createBoard>} options.board
  * @param {() => GameState} options.getState
+ * @param {() => Variant} options.getVariant
  * @param {() => import('../state/storage.js').Settings} options.getSettings
  * @param {(from: string, to: string, count: number) => boolean} options.onMove
  * @param {() => void} options.onDraw
  * @param {(pileId: string) => boolean} options.onSendToFoundation
  * @param {() => void} options.onChange called after anything that alters the game
+ * @param {() => void} [options.onSelect] called when cards are picked up or put back
  * @param {() => boolean} options.isBlocked true while something else owns the board, such as
  *   the win cascade
  */
 export function createDragController(options) {
-  const { boardElement, board, getState, getSettings, onMove, onDraw, onSendToFoundation } = options
+  const { boardElement, board, getState, getVariant, getSettings, onMove, onDraw, onSendToFoundation } = options
+  /** @param {any} state @param {string} pileId */
+  const getPile = (state, pileId) => getVariant().getPile(state, pileId)
+  /** @param {any} state @param {string} from @param {number} count */
+  const canTake = (state, from, count) => getVariant().canTake(state, from, count)
+  /** @param {any} state @param {string} from @param {string} to @param {number} count */
+  const canMove = (state, from, to, count) => getVariant().canMove(state, from, to, count)
 
   /** @type {{ from: string, index: number, cards: string[] } | null} */
   let selection = null
@@ -51,6 +58,7 @@ export function createDragController(options) {
   function clearSelection() {
     selection = null
     board.setSelection([])
+    options.onSelect?.()
   }
 
   function finish() {
@@ -115,8 +123,14 @@ export function createDragController(options) {
     )
 
     const pileId = cardElement?.dataset.pile ?? pileElement?.dataset.pile
-    if (!pileId || pileId === 'stock') {
+    if (!pileId) {
       clearSelection()
+      return
+    }
+    // A stock can spread wider than its own outline -- Spider lays out a stack per deal -- so a
+    // card of it anywhere still turns it.
+    if (pileId === 'stock') {
+      activate('stock', -1)
       return
     }
 
@@ -295,6 +309,13 @@ export function createDragController(options) {
 
     if (selection && selection.from !== pileId && dropSelectionOn(pileId)) return
 
+    // Some cards play the moment they are touched: a King in Pyramid, any playable card in
+    // TriPeaks. There is nothing to pick up first.
+    if (getVariant().tapPlay?.(state, pileId)) {
+      finish()
+      return
+    }
+
     if (selection && selection.from === pileId && selection.index === index) {
       clearSelection()
       return
@@ -302,6 +323,7 @@ export function createDragController(options) {
 
     selection = { from: pileId, index, cards: runFrom(pileId, index) }
     board.setSelection(selection.cards)
+    options.onSelect?.()
   }
 
   /**
@@ -310,7 +332,7 @@ export function createDragController(options) {
    * @returns {boolean} whether it went
    */
   function sendHome(pileId) {
-    if (pileKind(pileId) === 'stock') return false
+    if (getVariant().pileKind(pileId) === 'stock') return false
     if (!onSendToFoundation(pileId)) return false
     finish()
     return true

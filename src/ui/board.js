@@ -1,21 +1,18 @@
 /**
  * Draws the board.
  *
- * All 52 card elements are created once and then only ever moved: position is a CSS transform,
- * so a re-render is a handful of custom-property writes and the browser animates the difference
- * on the compositor. Nothing is added to or removed from the DOM during play.
+ * Every card element is created once per deal shape and then only ever moved: position is a CSS
+ * transform, so a re-render is a handful of custom-property writes and the browser animates the
+ * difference on the compositor. Nothing is added to or removed from the DOM during play -- only
+ * switching to a game with different piles or a different pack rebuilds it.
  */
-import { FOUNDATION_IDS, TABLEAU_IDS, canRecycle, getPile } from '../engine/game.js'
-import { createDeck } from '../engine/deck.js'
+import { faceOf } from '../engine/deck.js'
 import { CARD_FACES, backUrl, cardName } from './assets.js'
-import { cardOffsets } from './layout.js'
 
-/** @typedef {import('../engine/game.js').GameState} GameState */
 /** @typedef {import('./layout.js').Layout} Layout */
 /** @typedef {import('../state/storage.js').Settings} Settings */
-
-/** Render order, which is also stacking order: later piles draw over earlier ones. */
-export const PILE_IDS = ['stock', 'waste', ...FOUNDATION_IDS, ...TABLEAU_IDS]
+/** @typedef {import('../games/variant.js').Variant} Variant */
+/** @typedef {import('../engine/deck.js').Card} Card */
 
 /**
  * Added to a moving card's stacking order for the length of its slide. Its resting place may
@@ -23,21 +20,6 @@ export const PILE_IDS = ['stock', 'waste', ...FOUNDATION_IDS, ...TABLEAU_IDS]
  * flies above the board and settles into place when it lands. Still below a drag (1000+).
  */
 const IN_FLIGHT_Z = 200
-
-/** Empty-pile labels, so a screen reader hears more than "blank". */
-const PILE_LABELS = {
-  stock: 'Stock',
-  waste: 'Waste',
-  f0: 'Foundation 1',
-  f1: 'Foundation 2',
-  f2: 'Foundation 3',
-  f3: 'Foundation 4',
-}
-
-/** @param {string} pileId @returns {string} what a pile is called out loud */
-export function pileLabel(pileId) {
-  return PILE_LABELS[pileId] ?? `Column ${Number(pileId.slice(1)) + 1}`
-}
 
 /**
  * @param {{ board: HTMLElement, piles: HTMLElement, cards: HTMLElement }} elements
@@ -48,16 +30,35 @@ export function createBoard(elements) {
   /** @type {Map<string, HTMLElement>} */
   const cardElements = new Map()
 
-  for (const id of PILE_IDS) {
+  /** @type {Variant|null} */
+  let variant = null
+  /** What the board was last built for, so a new deal of the same game keeps its elements. */
+  let builtFor = ''
+
+  /**
+   * The keyboard cursor: one outline drawn above every card, around the run Enter would pick
+   * up. Outlining the card itself would leave it hidden under the cards stacked on top.
+   */
+  const ring = document.createElement('div')
+  ring.className = 'board__cursor'
+  ring.hidden = true
+
+  /** A game's panel on the felt, such as Spider's score box. Built only for games that have one. */
+  /** @type {HTMLElement|null} */
+  let panel = null
+
+  /** @param {string} id @param {Variant} game */
+  function createPile(id, game) {
     const pile = document.createElement('div')
-    pile.className = `pile pile--${id[0] === 't' ? 'tableau' : id[0] === 'f' ? 'foundation' : id}`
+    pile.className = `pile pile--${game.pileKind(id)}`
     pile.dataset.pile = id
-    pile.setAttribute('aria-label', pileLabel(id))
+    pile.setAttribute('aria-label', game.pileLabel(id))
     pileElements.set(id, pile)
     elements.piles.append(pile)
   }
 
-  for (const card of createDeck()) {
+  /** @param {Card} card */
+  function createCardElement(card) {
     const element = document.createElement('div')
     element.className = 'card card--down'
     element.dataset.card = card.id
@@ -66,7 +67,7 @@ export function createBoard(elements) {
 
     const face = document.createElement('img')
     face.className = 'card__face'
-    face.src = CARD_FACES[card.id]
+    face.src = CARD_FACES[faceOf(card)]
     face.alt = ''
     face.draggable = false
     element.append(face)
@@ -94,15 +95,6 @@ export function createBoard(elements) {
     elements.cards.append(element)
   }
 
-  /**
-   * The keyboard cursor: one outline drawn above every card, around the run Enter would pick
-   * up. Outlining the card itself would leave it hidden under the cards stacked on top.
-   */
-  const ring = document.createElement('div')
-  ring.className = 'board__cursor'
-  ring.hidden = true
-  elements.cards.append(ring)
-
   /** @type {Layout|null} */
   let layout = null
 
@@ -117,6 +109,40 @@ export function createBoard(elements) {
   }
 
   return {
+    /**
+     * Builds the piles and cards a game needs. Cheap to call on every deal: the board is only
+     * rebuilt when the game, or the pack it is dealt from, has changed.
+     * @param {Variant} game
+     * @param {any} state
+     */
+    setup(game, state) {
+      const cards = game.allCards(state)
+      const key = `${game.id}:${cards
+        .map((card) => card.id)
+        .sort()
+        .join(',')}`
+      variant = game
+      if (key === builtFor) return
+      builtFor = key
+
+      pileElements.clear()
+      cardElements.clear()
+      elements.piles.replaceChildren()
+      elements.cards.replaceChildren()
+      for (const id of game.pileIds) createPile(id, game)
+      for (const card of cards) createCardElement(card)
+      elements.cards.append(ring)
+
+      panel = null
+      if (game.panel) {
+        panel = document.createElement('div')
+        panel.className = 'board__panel'
+        panel.setAttribute('role', 'status')
+        elements.piles.append(panel)
+      }
+      elements.board.dataset.game = game.id
+    },
+
     /** @returns {Layout|null} the geometry the last render used */
     get layout() {
       return layout
@@ -138,35 +164,64 @@ export function createBoard(elements) {
     },
 
     /**
-     * @param {GameState} state
+     * @param {any} state
      * @param {Layout} next
-     * @param {Settings} settings
      */
-    render(state, next, settings) {
+    render(state, next) {
+      const game = /** @type {Variant} */ (variant)
       layout = next
       elements.board.style.setProperty('--card-w', `${next.cardW}px`)
       elements.board.style.setProperty('--card-h', `${next.cardH}px`)
 
       const stock = pileElements.get('stock')
       if (stock) {
-        stock.classList.toggle('pile--recyclable', state.stock.length === 0 && canRecycle(state))
-        stock.classList.toggle(
-          'pile--dead',
-          state.stock.length === 0 && state.waste.length > 0 && !canRecycle(state),
-        )
+        const marker = game.stockMarker(state)
+        stock.classList.toggle('pile--recyclable', marker === 'recyclable')
+        stock.classList.toggle('pile--dead', marker === 'dead')
+      }
+
+      if (panel) {
+        const box = next.panel
+        panel.hidden = !box || !game.panel
+        if (box && game.panel) {
+          place(panel, box.x, box.y)
+          panel.style.width = `${box.width}px`
+          panel.style.height = `${box.height}px`
+          const rows = game.panel(state)
+          const text = rows.map(([label, value]) => `${label}\t${value}`).join('\n')
+          // Rebuilt only when the words change, so a screen reader is not told the same thing twice.
+          if (panel.dataset.text !== text) {
+            panel.dataset.text = text
+            panel.replaceChildren(
+              ...rows.map(([label, value]) => {
+                const row = document.createElement('div')
+                row.className = 'board__panel-row'
+                const name = document.createElement('span')
+                name.textContent = label
+                const amount = document.createElement('span')
+                amount.textContent = value
+                row.append(name, amount)
+                return row
+              }),
+            )
+          }
+        }
       }
 
       // A re-layout snaps every card into place rather than sliding it, so nothing is in flight.
       const instant = elements.board.classList.contains('board--instant')
 
       let z = 1
-      for (const pileId of PILE_IDS) {
+      // A game may stack its cards in an order of its own, such as sorted onto suit piles.
+      const order = game.stackOrder?.(state)
+      const restack = order ? new Map(order.map((id, index) => [id, index + 1])) : null
+      for (const pileId of game.pileIds) {
         const origin = next.piles[pileId]
         const pileElement = pileElements.get(pileId)
         if (pileElement) place(pileElement, origin.x, origin.y)
 
-        const pile = getPile(state, pileId)
-        const offsets = cardOffsets(next, pileId, pile, state.drawCount)
+        const pile = game.getPile(state, pileId)
+        const offsets = game.cardOffsets(next, pileId, pile, state)
 
         pile.forEach((card, index) => {
           const element = /** @type {HTMLElement} */ (cardElements.get(card.id))
@@ -185,9 +240,11 @@ export function createBoard(elements) {
           else if ((changedPile || dropped) && moved) element.classList.add('card--moving')
 
           place(element, x, y)
-          element.dataset.z = String(z)
+          const depth = restack?.get(card.id) ?? z
+          z++
+          element.dataset.z = String(depth)
           const lift = element.classList.contains('card--moving') ? IN_FLIGHT_Z : 0
-          element.style.zIndex = String(lift + z++)
+          element.style.zIndex = String(lift + depth)
           element.classList.toggle('card--down', !card.faceUp)
           element.dataset.pile = pileId
           element.dataset.index = String(index)
@@ -199,17 +256,18 @@ export function createBoard(elements) {
     /**
      * Rectangles a dragged card can be dropped on. A tableau column's target grows with the
      * column so the whole visible stack is a valid place to aim at, not just its top card.
-     * @param {GameState} state
+     * @param {any} state
      * @returns {{ id: string, x: number, y: number, width: number, height: number }[]}
      */
     dropTargets(state) {
-      if (!layout) return []
+      if (!layout || !variant) return []
       const geometry = layout
+      const game = variant
 
-      return [...FOUNDATION_IDS, ...TABLEAU_IDS].map((id) => {
+      return game.dropTargetIds.map((id) => {
         const origin = geometry.piles[id]
-        const pile = getPile(state, id)
-        const offsets = cardOffsets(geometry, id, pile, state.drawCount)
+        const pile = game.getPile(state, id)
+        const offsets = game.cardOffsets(geometry, id, pile, state)
         const last = offsets[offsets.length - 1] ?? { x: 0, y: 0 }
         return {
           id,

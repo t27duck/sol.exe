@@ -18,7 +18,7 @@ export const SAVE_VERSION = 1
 const FACE_UP = '+'
 
 /** @param {Card} card */
-const encodeCard = (card) => (card.faceUp ? card.id + FACE_UP : card.id)
+export const encodeCard = (card) => (card.faceUp ? card.id + FACE_UP : card.id)
 
 /**
  * @param {unknown} token
@@ -29,18 +29,22 @@ function decodeCard(token) {
 
   const faceUp = token.endsWith(FACE_UP)
   const id = faceUp ? token.slice(0, -1) : token
-  const suit = /** @type {Suit} */ (id.slice(-1))
-  const rank = /** @type {Rank} */ (RANK_CODES.indexOf(id.slice(0, -1)))
+  // A copy from a second deck carries its number after a dash: `AS-1`.
+  const [face, copyText] = id.split('-')
+  const copy = copyText === undefined ? 0 : Number(copyText)
+  const suit = /** @type {Suit} */ (face.slice(-1))
+  const rank = /** @type {Rank} */ (RANK_CODES.indexOf(face.slice(0, -1)))
 
   if (!SUITS.includes(suit) || rank < 1) return null
-  return createCard(rank, suit, faceUp)
+  if (!Number.isInteger(copy) || copy < 0 || (copyText !== undefined && copy === 0)) return null
+  return createCard(rank, suit, faceUp, copy)
 }
 
 /**
  * @param {unknown} value
  * @returns {Card[]|null}
  */
-function decodePile(value) {
+export function decodePile(value) {
   if (!Array.isArray(value)) return null
   const cards = value.map(decodeCard)
   return cards.includes(null) ? null : /** @type {Card[]} */ (cards)

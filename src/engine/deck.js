@@ -8,7 +8,12 @@ import { createRng, shuffle } from './rng.js'
 
 /** @typedef {1|2|3|4|5|6|7|8|9|10|11|12|13} Rank */
 /** @typedef {'S'|'H'|'C'|'D'} Suit */
-/** @typedef {{ id: string, rank: Rank, suit: Suit, faceUp: boolean }} Card */
+/**
+ * `id` is unique within a game. A one-deck game uses the face name (`AS`); a game dealt from
+ * several decks tells the copies apart with a suffix (`AS-1`), so {@link faceOf} is what names
+ * the artwork.
+ * @typedef {{ id: string, rank: Rank, suit: Suit, faceUp: boolean }} Card
+ */
 
 /** @type {Suit[]} */
 export const SUITS = ['S', 'H', 'C', 'D']
@@ -32,14 +37,19 @@ export const isRed = (card) => card.suit === 'H' || card.suit === 'D'
  */
 export const cardId = (rank, suit) => `${RANK_CODES[rank]}${suit}`
 
+/** @param {Card} card @returns {string} the face the card shows, which is its asset name */
+export const faceOf = (card) => cardId(card.rank, card.suit)
+
 /**
  * @param {Rank} rank
  * @param {Suit} suit
  * @param {boolean} [faceUp]
+ * @param {number} [copy] which copy of the card this is, in a game dealt from several decks
  * @returns {Card}
  */
-export function createCard(rank, suit, faceUp = false) {
-  return { id: cardId(rank, suit), rank, suit, faceUp }
+export function createCard(rank, suit, faceUp = false, copy = 0) {
+  const id = copy ? `${cardId(rank, suit)}-${copy}` : cardId(rank, suit)
+  return { id, rank, suit, faceUp }
 }
 
 /** @returns {Card[]} a fresh, ordered 52-card deck, all face down */

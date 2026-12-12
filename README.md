@@ -59,6 +59,23 @@ src/assets/   the card art (see below).
 Every change to a game goes through `apply()` in `src/ui/app.js`, which is the single place
 that saves, redraws and checks for a win.
 
+### More than one game
+
+Each solitaire is a *variant* (`src/games/`), described by the interface in
+`src/games/variant.js`: its piles, rules, board layout, keyboard navigation, save format and
+scoring. The UI only ever talks to the current variant, so adding a game means writing its rules
+in `src/engine/` and a variant in `src/games/`, then listing it in `src/games/index.js`. Each game
+keeps its own save and statistics, so switching from the Game menu never loses a hand.
+
+- **Klondike** — `src/engine/game.js`, `src/games/klondike.js`
+- **Spider** — `src/engine/spider.js`, `src/games/spider.js`: one, two or four suits, chosen in
+  Options
+- **Pyramid** — `src/engine/pyramid.js`, `src/games/pyramid.js`: pairs that add up to 13, Kings
+  on their own; draw one or three, and once, three times or unlimited through the deck, chosen
+  in Options
+- **TriPeaks** — `src/engine/tripeaks.js`, `src/games/tripeaks.js`: play cards one above or below
+  the waste, King and Ace wrapping round
+
 ### Card art
 
 `src/assets/` is the source of truth for the artwork. It is committed, and nothing in the build
