@@ -6,8 +6,10 @@
  * single rule is what makes the same layout work on a desktop, a phone held upright, and the
  * same phone turned on its side, with no breakpoints and no scrolling.
  *
- * The size is a function of the viewport only. Cards never resize because of the cards: a column
- * that runs long tightens its own fan, and everything else on the board stays where it was.
+ * The size is a function of the viewport only, and so is the fan: nothing on the board moves
+ * because of the cards. The cards are sized for the longest column a game can produce, so the
+ * fan never has to close up as a column grows. Where a game has no such limit, a column that
+ * outgrows its room tightens its own fan, and every other column stays as it was.
  */
 
 import { FOUNDATION_IDS, TABLEAU_IDS } from '../engine/game.js'
@@ -22,7 +24,7 @@ const PAD_Y = 0.1 // of card height
 const ROW_GAP = 0.22 // of card height, between the top row and the tableau
 const FAN_UP_MAX = 0.5 // of card height
 const FAN_UP_MIN = 0.12 // the fan a reserve-length column is guaranteed room for
-const FAN_UP_FLOOR = 0.08 // and the tightest a longer column may squeeze itself
+const FAN_UP_FLOOR = 0.08 // and the tightest a column past the reserve may squeeze itself
 const FAN_DOWN_SHARE = 0.42 // a face-down card takes this share of a face-up card's step
 const WASTE_FAN = 0.3
 
@@ -31,21 +33,25 @@ const MAX_CARD_W = 170
 const MIN_CARD_W = 26
 
 /**
- * Cards are sized for a column of this many steps -- always, whatever is on the board. Sizing
- * against the tallest column as it stands would mean every card on the board resized the moment
- * one column outgrew it, and resized back when it was cleared. So the reserve is a constant, and
- * a column that outgrows it tightens its own fan instead. Only the viewport moves the cards.
- *
- * Which makes the number matter: past the reserve, every extra card comes out of the fan, and a
- * covered card has to show enough of itself to be read. Two measurements set it. Playing four
- * hundred deals out, the deepest column of a game runs to ten steps in the median game and
- * eleven and a half at the ninetieth percentile; and a covered card needs about a tenth of its
- * height showing before the corner index is cut into illegibility. Eleven keeps all but the
- * rarest games above that line, and costs about an eighth of the card size on a board that is
- * short enough to be the binding constraint (a wide desktop window; phones are limited by their
- * width instead, and pay nothing for it).
+ * The vertical steps a column of `down` face-down and `up` face-up cards needs, counted in
+ * face-up steps so the two can be solved for together.
+ * @param {number} down
+ * @param {number} up
  */
-const RESERVE_STEPS = 11
+const stepsIn = (down, up) => down * FAN_DOWN_SHARE + Math.max(0, up - 1)
+
+/**
+ * Cards are sized, and the fan spaced, for a column of this many steps -- always, whatever is
+ * on the board. Sizing against the tallest column as it stands would mean every card on the
+ * board moved the moment one column outgrew it, and moved back when it was cleared.
+ *
+ * Klondike's columns have a hard limit: the most any column is dealt face down is six, and the
+ * most it can hold face up is a King-to-Ace run. Reserving room for exactly that means no deal
+ * can ever make the fan close up. It costs about a tenth of the card size on a board short
+ * enough for its height to be the binding constraint (a wide desktop window); phones are limited
+ * by their width instead, and pay nothing for it.
+ */
+const RESERVE_STEPS = stepsIn(6, 13)
 
 /**
  * Where a pile in the row sits: over a column, optionally nudged sideways by a share of a card
@@ -62,10 +68,8 @@ const RESERVE_STEPS = 11
  * @property {Record<string, RowSlot>} topRow pile id to where it sits in the row
  * @property {boolean} [rowBelow] put the row along the bottom of the board, under the columns
  * @property {number} [panel] width, in cards, of a panel centred in the row (Spider's score box)
- * @property {number} reserveSteps see {@link RESERVE_STEPS}
- * @property {number} [fanSteps] how long a column the fan is spaced for, when that should be
- *   shorter than the reserve: the columns open out while they are short and close up as they
- *   grow, rather than holding the reserve's tight fan from the start
+ * @property {number} reserveSteps how long a column the cards are sized and the fan spaced
+ *   for; see {@link RESERVE_STEPS}. A column longer than this tightens its own fan to fit.
  */
 
 /** @type {LayoutSpec} */
@@ -84,18 +88,12 @@ export const KLONDIKE_LAYOUT = {
  * @property {number} gapX
  * @property {number} fanUp vertical step between face-up tableau cards
  * @property {number} fanDown vertical step between face-down tableau cards
+ * @property {Record<string, number>} [columnFans] the face-up step of any column too long for
+ *   {@link fanUp}, by pile id; its face-down step shrinks in proportion
  * @property {number} wasteFan horizontal step between fanned waste cards
  * @property {Record<string, { x: number, y: number }>} piles top-left of every pile
  * @property {{ x: number, y: number, width: number, height: number }} [panel]
  */
-
-/**
- * The vertical steps a column of `down` face-down and `up` face-up cards needs, counted in
- * face-up steps so the two can be solved for together.
- * @param {number} down
- * @param {number} up
- */
-const stepsIn = (down, up) => down * FAN_DOWN_SHARE + Math.max(0, up - 1)
 
 /**
  * @param {number} width available board width in CSS pixels
@@ -105,7 +103,6 @@ const stepsIn = (down, up) => down * FAN_DOWN_SHARE + Math.max(0, up - 1)
  * @returns {Layout}
  */
 export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
-  const steps = columns.reduce((most, { down, up }) => Math.max(most, stepsIn(down, up)), 0)
   const count = spec.columns
   const reserve = spec.reserveSteps
 
@@ -113,7 +110,7 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
   const byWidth = width / (count + (count + 1) * GAP_X)
 
   // Top row + row gap + a reserve-length column at its tightest fan, plus padding above and
-  // below. Note what is absent: `steps`. The card size answers to the viewport and nothing else.
+  // below. Note what is absent: the columns. The card size answers to the viewport alone.
   const byHeight = height / (CARD_RATIO * (2 + 2 * PAD_Y + ROW_GAP + reserve * FAN_UP_MIN))
 
   const cardW = Math.max(MIN_CARD_W, Math.min(byWidth, byHeight, MAX_CARD_W))
@@ -140,13 +137,21 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
   const tableauY = spec.rowBelow ? originY : originY + cardH + rowGap
   const rowY = spec.rowBelow ? Math.max(tableauY + cardH + rowGap, height - cardH - originY) : originY
 
-  // What is left under the tableau's first card. A column inside the reserve fans at the reserve
-  // step; a longer one shares the same room out between more cards, and only the fan changes.
+  // What is left under the tableau's first card, shared out between a reserve-length column's
+  // steps. Every column fans at that step however long it gets, up to the reserve.
   const forFan = height - cardH * (2 + 2 * PAD_Y) - rowGap
-  const fanUp = Math.min(
-    cardH * FAN_UP_MAX,
-    Math.max(cardH * FAN_UP_FLOOR, forFan / Math.max(steps, spec.fanSteps ?? reserve)),
-  )
+  const fanUp = Math.min(cardH * FAN_UP_MAX, Math.max(cardH * FAN_UP_FLOOR, forFan / reserve))
+
+  // A column past the reserve -- only possible where a game has no hard limit, as Spider does
+  // not -- shares the same room out between its own cards. The rest of the board is untouched.
+  /** @type {Record<string, number>} */
+  const columnFans = {}
+  columns.forEach(({ down, up }, index) => {
+    const steps = stepsIn(down, up)
+    if (steps > reserve) {
+      columnFans[spec.tableauIds[index]] = Math.min(fanUp, Math.max(cardH * FAN_UP_FLOOR, forFan / steps))
+    }
+  })
 
   /** @param {number} column */
   const x = (column) => originX + column * (cardW + gapX)
@@ -172,6 +177,7 @@ export function computeLayout(width, height, columns, spec = KLONDIKE_LAYOUT) {
     gapX,
     fanUp,
     fanDown: fanUp * FAN_DOWN_SHARE,
+    columnFans,
     wasteFan: cardW * WASTE_FAN,
     piles,
     panel,
@@ -203,11 +209,14 @@ export function columnProfile(state) {
  */
 export function cardOffsets(layout, pileId, pile, drawCount) {
   if (pileId[0] === 't') {
+    const tightened = layout.columnFans?.[pileId]
+    const fanUp = tightened ?? layout.fanUp
+    const fanDown = tightened === undefined ? layout.fanDown : tightened * FAN_DOWN_SHARE
     let y = 0
     return pile.map((card, index) => {
       const at = { x: 0, y }
       // The step belongs to the card being covered, not the one on top of it.
-      if (index < pile.length - 1) y += card.faceUp ? layout.fanUp : layout.fanDown
+      if (index < pile.length - 1) y += card.faceUp ? fanUp : fanDown
       return at
     })
   }

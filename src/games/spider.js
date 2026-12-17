@@ -47,11 +47,10 @@ const LAYOUT = {
   },
   rowBelow: true,
   panel: 2.4,
-  // Spider's columns run long: up to five face-down cards, a deal or two, and a full suit.
-  reserveSteps: 15,
-  // But the cards fan out while the columns are short, as they did in Windows, and only close
-  // up as a column grows past this.
-  fanSteps: 8,
+  // Spider's columns run long: up to five face-down cards, a few deals, and a full suit, with
+  // room to spare. There is no hard limit -- the deals land wherever they land -- so a column
+  // that does outgrow this tightens its own fan, and only its own.
+  reserveSteps: 18,
 }
 
 /** @param {string} pileId */

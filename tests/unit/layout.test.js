@@ -50,6 +50,14 @@ describe.each(VIEWPORTS)('layout at $name ($width x $height)', ({ width, height 
     }
   })
 
+  it('never changes the fan as a column grows', () => {
+    for (const layout of layouts) {
+      expect(layout.fanUp).toBe(dealt.fanUp)
+      expect(layout.fanDown).toBe(dealt.fanDown)
+      expect(layout.columnFans).toEqual({})
+    }
+  })
+
   it('never moves a pile as a column grows', () => {
     for (const layout of layouts) expect(layout.piles).toEqual(dealt.piles)
   })
@@ -67,15 +75,9 @@ describe.each(VIEWPORTS)('layout at $name ($width x $height)', ({ width, height 
   })
 
   it('leaves enough of a covered card showing to read its corner', () => {
-    // Below about a tenth of the card height the corner index is cut into illegibility, so the
-    // reserve is set to hold that line through the depths real games reach. Only a column longer
-    // than any of the four hundred deals measured goes under it, and never below 8%.
-    const deep = computeLayout(width, height, tableauWith(3, 10)) // 11.26 steps, the p90 game
-    expect(deep.fanUp).toBeGreaterThan(deep.cardH * 0.1 - EPSILON)
-
-    const longest = layouts[layouts.length - 1]
-    expect(longest.fanUp).toBeGreaterThan(longest.cardH * 0.08 - EPSILON)
-    expect(dealt.fanUp).toBeGreaterThan(dealt.cardH * 0.12 - EPSILON)
+    // Below about a tenth of the card height the corner index is cut into illegibility. The
+    // reserve covers the longest column possible, so no Klondike game ever goes near that line.
+    for (const layout of layouts) expect(layout.fanUp).toBeGreaterThan(layout.cardH * 0.12 - EPSILON)
   })
 })
 
@@ -123,5 +125,35 @@ describe('tableau fanning', () => {
       layout.wasteFan * 2,
     ])
     expect(cardOffsets(layout, 'waste', pile, 1).every((at) => at.x === 0)).toBe(true)
+  })
+})
+
+describe('a column past the reserve', () => {
+  /** A board with no hard limit on its columns, the way Spider's has none. */
+  const spec = {
+    columns: 4,
+    tableauIds: ['t0', 't1', 't2', 't3'],
+    topRow: {},
+    reserveSteps: 6,
+  }
+  const short = { down: 2, up: 3 }
+  const long = { down: 3, up: 8 }
+
+  it('tightens its own fan to fit, and leaves the other columns alone', () => {
+    const before = computeLayout(1280, 650, [short, short, short, short], spec)
+    const after = computeLayout(1280, 650, [short, long, short, short], spec)
+    expect(after.fanUp).toBe(before.fanUp)
+    expect(after.fanDown).toBe(before.fanDown)
+    expect(Object.keys(after.columnFans ?? {})).toEqual(['t1'])
+    expect(after.columnFans?.t1).toBeLessThan(after.fanUp)
+
+    const pile = /** @type {any} */ ([
+      ...Array.from({ length: long.down }, () => ({ faceUp: false })),
+      ...Array.from({ length: long.up }, () => ({ faceUp: true })),
+    ])
+    const offsets = cardOffsets(after, 't1', pile, 1)
+    const bottom = after.piles.t1.y + offsets[offsets.length - 1].y + after.cardH
+    expect(bottom).toBeLessThanOrEqual(650 + 0.5)
+    expect(cardOffsets(after, 't0', pile, 1)).toEqual(cardOffsets(before, 't0', pile, 1))
   })
 })
