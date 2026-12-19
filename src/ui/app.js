@@ -252,7 +252,11 @@ export function createApp() {
       stats.streak = 0
     }
     const best = variant.bestScore(state)
-    if (best !== null) stats.bestScore = Math.max(stats.bestScore, best)
+    if (best !== null) {
+      if (!variant.lowScoreWins) stats.bestScore = Math.max(stats.bestScore, best)
+      // Every game of a low-scoring variant has a score, so its first sets the record outright.
+      else stats.bestScore = stats.played === 1 ? best : Math.min(stats.bestScore, best)
+    }
     saveStats(stats, variant.id)
   }
 
@@ -577,7 +581,7 @@ export function createApp() {
       ['Current streak', String(stats.streak)],
       ['Best streak', String(stats.bestStreak)],
       ['Best time', stats.bestTime ? formatTime(stats.bestTime) : '—'],
-      ['Best score', String(stats.bestScore)],
+      ['Best score', variant.lowScoreWins && stats.played === 0 ? '—' : String(stats.bestScore)],
       ['Vegas balance', `$${stats.vegasTotal}`],
     ]
 

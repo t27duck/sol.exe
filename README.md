@@ -1,6 +1,6 @@
 # SOL.EXE
 
-Solitaire for the web, built to play the way the Windows versions did. Four games share the
+Solitaire for the web, built to play the way the Windows versions did. Five games share the
 same cards, the eight original card backs, and the bouncing-card cascade when you win:
 
 - **Klondike**: draw one or three, Standard and Vegas scoring, and a timed game with the
@@ -8,6 +8,8 @@ same cards, the eight original card backs, and the bouncing-card cascade when yo
 - **Spider**: one, two or four suits, laid out like Windows 98's.
 - **Pyramid**: clear pairs that add up to 13, laid out like the Windows 3.1 Tut's Tomb.
 - **TriPeaks**: clear three peaks in runs, with the classic Windows scoring.
+- **Golf**: clear seven columns onto the waste, scored like golf, laid out like the Windows
+  Entertainment Pack's.
 
 It installs to a device as a web app and, once loaded, works with no network at all. The same
 board plays on a desktop, and on a phone held either way up.
@@ -80,6 +82,9 @@ keeps its own save and statistics, so switching from the Game menu never loses a
   in Options
 - **TriPeaks** — `src/engine/tripeaks.js`, `src/games/tripeaks.js`: play cards one above or below
   the waste, King and Ace wrapping round
+- **Golf** — `src/engine/golf.js`, `src/games/golf.js`: play a column's last card one above or
+  below the waste; King and Ace wrapping round, Kings blocking, and once, three times or unlimited through the
+  deck, chosen in Options. Its score is golf's, so the statistics keep the lowest
 
 ### Card art
 
@@ -123,6 +128,9 @@ How each game differs:
 - **TriPeaks**: tap an uncovered card one above or below the top of the waste to play it; King
   and Ace count as neighbours. A run scores 1, 2, 3 and on, and turning the deck starts it
   again.
+- **Golf**: tap the last card of a column one above or below the top of the waste to play it.
+  The score is the cards left in the columns, so lower is better; clear them all and each card
+  still in the stock takes one off. A redeal turns the waste back over, all but its top card.
 
 ### Keyboard
 
@@ -146,7 +154,7 @@ In Klondike, once no face-down cards remain, the game plays the rest out for you
 ### Menus
 
 **Game** — Deal, Undo, Select Game (deal a specific numbered game again), Deck (choose one of the
-eight card backs), Options, Statistics, and the four games to switch between.
+eight card backs), Options, Statistics, and the five games to switch between.
 **Help** — About.
 
 Options covers the current game's settings and a few shared ones:
@@ -155,6 +163,8 @@ Options covers the current game's settings and a few shared ones:
   between games; and auto-finish.
 - **Spider**: one, two or four suits.
 - **Pyramid**: draw one or three, and once, three times or unlimited through the deck.
+- **Golf**: once, three times or unlimited through the deck, whether King and Ace wrap, and
+  whether nothing may be played on a King.
 - **Every game**: the timed game, the status bar, and dragging an outline instead of the cards.
 
 Everything is remembered in local storage, along with your statistics and the game you are in

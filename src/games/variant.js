@@ -92,6 +92,8 @@
  * @property {(state: any, settings: Settings, stats: Stats) => string|null} scoreText `null` hides the score
  * @property {(state: any) => string} winMessage
  * @property {(state: any) => number|null} bestScore the score a win puts up for "best", if any
+ * @property {boolean} [lowScoreWins] the lower score is the better, as in Golf, so the statistics
+ *   keep the lowest
  * @property {(state: any, settings: Settings, stats: Stats) => boolean} [settle] banks anything a
  *   finished game carries forward into the statistics; returns whether it changed them
  * @property {OptionsForm} options

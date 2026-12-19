@@ -292,3 +292,24 @@
   grid-template-columns: auto auto;
   gap: 0.5em;
 }
+
+/* --- Golf ------------------------------------------------------------------------------ */
+
+/* A cleared column is simply gone, as in the Windows Entertainment Pack. */
+.board[data-game="golf"] .pile--tableau {
+  border-color: transparent;
+}
+
+/* The cards left in the stock, counted on the felt underneath it. */
+.board[data-game="golf"] .board__panel {
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  padding: 0;
+  color: #000000;
+}
+
+.board[data-game="golf"] .board__panel-row {
+  display: block;
+}

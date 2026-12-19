@@ -35,6 +35,9 @@ const keyFor = (base, gameId) => (gameId === 'klondike' ? base : `${base}.${game
  * @property {number} spiderSuits how many suits Spider deals: 1, 2 or 4
  * @property {1|3} pyramidDraw cards Pyramid turns from the stock at a time
  * @property {number} pyramidPasses times through the deck Pyramid allows: 1, 3, or 0 for no limit
+ * @property {boolean} golfWrap whether Golf counts King and Ace as neighbours
+ * @property {boolean} golfKingsBlock whether nothing may be played on a King in Golf
+ * @property {number} golfPasses times through the deck Golf allows: 1, 3, or 0 for no limit
  */
 
 /** @type {Settings} */
@@ -51,6 +54,9 @@ export const DEFAULT_SETTINGS = {
   spiderSuits: 1,
   pyramidDraw: 3,
   pyramidPasses: 0,
+  golfWrap: false,
+  golfKingsBlock: false,
+  golfPasses: 1,
 }
 
 /**
