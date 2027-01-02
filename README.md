@@ -147,7 +147,7 @@ and its own statistics, so switching never loses a game.
 - **Double-click** or **right-click** a card to send it to a foundation.
 - **Tap** a card and then tap where it should go — the way to play on a touch screen.
 - Click the deck to turn cards; click the empty deck to turn the waste back over.
-- On a touch screen, **Undo** and **New Game** have buttons within reach of a thumb.
+- On a phone or tablet, **Undo** and **New Game** have buttons within reach of a thumb.
 - `F1` opens Help, `F2` deals a new game, `Ctrl+Z` takes a move back.
 - `F4` is the boss key: it hides the game behind a spreadsheet and pauses it. `F4` again, or the
   spreadsheet's close button, brings it back. The minimise button works too. The cells can be

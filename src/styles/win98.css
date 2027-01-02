@@ -433,12 +433,18 @@ body {
 
 /* --- Toolbar --------------------------------------------------------------------------- */
 
-/* Undo and New Game, by the thumb of whoever is holding the phone. A mouse has the menus. */
+/*
+ * Undo and New Game, by the thumb of whoever is holding the phone. A mouse has the menus.
+ *
+ * `any-pointer` alone would also catch a desktop or laptop that merely has a touch screen, so it
+ * counts only on a screen the size of a phone, where the primary pointer may be a stylus.
+ */
 .toolbar {
   display: none;
 }
 
-@media (any-pointer: coarse) {
+@media (pointer: coarse), (any-pointer: coarse) and (max-width: 559px),
+  (any-pointer: coarse) and (max-height: 520px) {
   .toolbar {
     display: flex;
     flex: 0 0 auto;
@@ -463,17 +469,18 @@ body {
 }
 
 /*
- * A phone on its side: the menus, the title and the buttons share one row, and the height of the
- * other goes to the cards.
+ * A phone on its side: the menus and the buttons share one row, and the height of the others goes
+ * to the cards. The title bar goes altogether: the Game menu still has the Boss Key that its
+ * minimise button stands for.
  */
 @media (any-pointer: coarse) and (max-height: 520px) and (min-width: 560px) {
   .window {
     display: grid;
-    grid-template: "menu title tools" auto "board board board" minmax(0, 1fr) "status status status" auto / auto minmax(0, 1fr) auto;
+    grid-template: "menu tools" auto "board board" minmax(0, 1fr) "status status" auto / minmax(0, 1fr) auto;
   }
 
   .window > .titlebar {
-    grid-area: title;
+    display: none;
   }
 
   .window > .menubar {

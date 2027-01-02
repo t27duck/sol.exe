@@ -27,7 +27,7 @@ import { confirmDialog, field, showDialog, showMessage } from './dialogs.js'
 import { createHelpWindow } from './help.js'
 import { createMenuBar } from './menu.js'
 import { createStatusBar, formatTime } from './statusbar.js'
-import { canVibrate, createWakeLock, touch, vibrate } from './touch.js'
+import { canVibrate, createWakeLock, vibrate } from './touch.js'
 import { createCascade } from './winanim.js'
 
 /** @typedef {import('../games/variant.js').BaseState & Record<string, any>} GameState */
@@ -199,7 +199,7 @@ export function createApp() {
   }
 
   /** How the status bar says to deal again: by the key, or by the button a touch screen has. */
-  const dealHint = () => (touch.matches ? 'tap New Game to deal again' : 'press F2 to deal again')
+  const dealHint = () => (elements.deal.checkVisibility() ? 'tap New Game to deal again' : 'press F2 to deal again')
 
   /** The single funnel every game change passes through. */
   function apply() {

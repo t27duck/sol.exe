@@ -39,8 +39,14 @@ test('the menu opens it, and its close button works without a keyboard', async (
   await expect(boss(page)).toHaveCount(0)
 })
 
-test('the minimise button opens it, and leaves the keyboard on the board', async ({ page }) => {
-  await page.locator('#minimise').click()
+test('the minimise button opens it, and leaves the keyboard on the board', async ({ page }, { project }) => {
+  // A phone on its side has no title bar, so the menu is the way in.
+  if (project.name === 'mobile-landscape') {
+    await expect(page.locator('#minimise')).toBeHidden()
+    await openMenuItem(page, 'Game', 'Boss Key')
+  } else {
+    await page.locator('#minimise').click()
+  }
   await expect(boss(page)).toBeVisible()
   await page.keyboard.press('F4')
   await page.keyboard.press('ArrowRight')
