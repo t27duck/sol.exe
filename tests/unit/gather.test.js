@@ -64,6 +64,7 @@ describe('winning with cards left in the stock', () => {
     expect(pyramid.stackOrder?.(state)).toHaveLength(pyramid.allCards(state).length)
 
     undoPyramid(state)
+    expect(state.status).toBe('playing')
     expect(state.stock.every((card) => !card.faceUp)).toBe(true)
     expect(pyramid.stackOrder?.(state)).toBeNull()
   })
@@ -80,6 +81,7 @@ describe('winning with cards left in the stock', () => {
     expect(tripeaks.cascadeCards(state).length).toBeGreaterThan(1)
 
     undoTriPeaks(state)
+    expect(state.status).toBe('playing')
     expect(state.stock.every((card) => !card.faceUp)).toBe(true)
   })
 })

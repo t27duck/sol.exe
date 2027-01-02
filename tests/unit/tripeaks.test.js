@@ -174,16 +174,6 @@ describe('undo', () => {
 })
 
 describe('the end of the game', () => {
-  it('is won once all three peaks are clear, and undone with the last card', () => {
-    const state = emptyGame()
-    state.waste = [up(1, 'S')]
-    state.peaks[18] = [up(13, 'S')]
-    move(state, 't18')
-    expect(state.status).toBe('won')
-    undo(state)
-    expect(state.status).toBe('playing')
-  })
-
   it('is stuck once the stock is spent and nothing goes on the waste', () => {
     const state = emptyGame()
     state.waste = [up(5, 'S')]

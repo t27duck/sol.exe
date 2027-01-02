@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardPoint, dragTo, drawCard, openMenuItem } from './helpers.js'
-
-/** @param {import('@playwright/test').Page} page @param {string} name */
-async function playGame(page, name) {
-  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
-  await page.getByRole('menuitemradio', { name }).click()
-  await page.waitForTimeout(200)
-}
+import { cardPoint, dragTo, drawCard, openMenuItem, openingMove, playGame, selectGame, winByCode } from './helpers.js'
 
 /** @param {import('@playwright/test').Page} page */
 const spiderState = (page) =>
@@ -52,26 +45,12 @@ test('clicking the stock deals a card onto every column', async ({ page }) => {
 })
 
 test('drags a card onto one a rank higher', async ({ page }) => {
-  // Find a legal move on whatever was dealt, and play it with the mouse.
-  const found = await page.evaluate(() => {
-    const { state, variant } = globalThis.solitaire
-    for (let from = 0; from < 10; from++) {
-      for (let to = 0; to < 10; to++) {
-        if (variant.canMove(state, `t${from}`, `t${to}`, 1)) {
-          return { from: `t${from}`, to: `t${to}`, card: state.tableau[from].at(-1).id }
-        }
-      }
-    }
-    return null
-  })
-  test.skip(!found, 'this deal opens with no move')
-  if (!found) return
-
-  const target = await page.evaluate((to) => globalThis.solitaire.state.tableau[Number(to.slice(1))].at(-1).id, found.to)
-  await dragTo(page, await cardPoint(page, found.card), await cardPoint(page, target))
+  await selectGame(page, 1)
+  const plan = await openingMove(page)
+  await dragTo(page, await cardPoint(page, plan.card), await cardPoint(page, plan.onto))
 
   const state = await spiderState(page)
-  expect(state.tableau[Number(found.to.slice(1))].at(-1)?.id).toBe(found.card)
+  expect(state.tableau[plan.to].at(-1)?.id).toBe(plan.card)
   await expect(page.locator('.board__panel')).toContainText('Score:499')
 })
 
@@ -87,7 +66,7 @@ test('will not deal while a column is empty, and says why', async ({ page }) => 
   expect((await spiderState(page)).stock).toBe(50)
 })
 
-test('switching games keeps each hand where it was left', async ({ page }) => {
+test('switching games keeps each hand where it was left', { tag: '@once' }, async ({ page }) => {
   await drawCard(page)
   const spider = await spiderState(page)
 
@@ -108,7 +87,7 @@ test('switching games keeps each hand where it was left', async ({ page }) => {
   expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(1)
 })
 
-test('the difficulty is chosen in Options and deals a new game', async ({ page }) => {
+test('the difficulty is chosen in Options and deals a new game', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Game', 'Options…')
   await page.getByLabel('Four suits (hard)').check()
   await page.getByRole('button', { name: 'OK' }).click()
@@ -125,7 +104,7 @@ test('the difficulty is chosen in Options and deals a new game', async ({ page }
   expect(await page.evaluate(() => globalThis.solitaire.state.suits)).toBe(4)
 })
 
-test('Spider keeps its own statistics', async ({ page }) => {
+test('Spider keeps its own statistics', { tag: '@once' }, async ({ page }) => {
   await drawCard(page)
   await page.keyboard.press('F2')
   await openMenuItem(page, 'Game', 'Statistics…')
@@ -137,17 +116,7 @@ test('Spider keeps its own statistics', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Games played/ })).toContainText('0')
 })
 
-test('the Konami code wins Spider and plays the cascade', async ({ page }) => {
-  await page.locator('#board').focus()
-  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
-    await page.keyboard.press(key)
-  }
-  await expect(page.locator('.board--cascading')).toHaveCount(1)
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toContainText('You win')
-})
-
-test('the keyboard cursor walks all ten columns', async ({ page }) => {
+test('the keyboard cursor walks all ten columns', { tag: '@once' }, async ({ page }) => {
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight')
   for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight')
@@ -189,12 +158,11 @@ test('the finished suits and the stock sit under the columns', async ({ page }) 
   expect(await top('.board__panel')).toBeGreaterThan(columns)
 })
 
-test('a win lifts the finished suits into a row across the top', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+test('a win plays the cascade, with the finished suits lifted into a row across the top', async ({ page }) => {
   await page.locator('#board').focus()
-  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
-    await page.keyboard.press(key)
-  }
+  await winByCode(page)
+  await expect(page.locator('.board--cascading')).toHaveCount(1)
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toContainText('You win')
 
   const box = async (pile) => page.locator(`.pile[data-pile="${pile}"]`).boundingBox()

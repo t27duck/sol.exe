@@ -95,7 +95,7 @@ test('explains that an empty stack stays empty', async ({ page }) => {
   await expect(page.locator('#status-message')).toHaveText('Nothing can go on an empty stack.')
 })
 
-test('the keyboard plays a card and presses Deal', async ({ page }) => {
+test('the keyboard plays a card and presses Deal', { tag: '@once' }, async ({ page }) => {
   await arrange(page, [['KS', 'QH'], ['QS', 'KH'], ['KD']])
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight')
@@ -109,16 +109,17 @@ test('the keyboard plays a card and presses Deal', async ({ page }) => {
   expect((await table(page)).tableau[0]).toEqual(['KS', 'QH', 'QS', 'KH'])
 })
 
-test('plays the last card to a win', async ({ page }) => {
+test('plays the last card to a win', { tag: '@once' }, async ({ page }) => {
   await arrange(page, [['KS']])
   const at = await cardPoint(page, 'KS')
   await page.mouse.dblclick(at.x, at.y)
   await expect(page.locator('.board--cascading')).toHaveCount(1)
   await page.keyboard.press('Escape')
+  await expect(page.locator('.board--cascading')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toContainText('You win')
 })
 
-test('statistics keep the fewest cards left', async ({ page }) => {
+test('statistics keep the fewest cards left', { tag: '@once' }, async ({ page }) => {
   await arrange(page, [['KS', 'QH'], ['QS', 'KH']])
   const at = await cardPoint(page, 'QH')
   await page.mouse.dblclick(at.x, at.y)

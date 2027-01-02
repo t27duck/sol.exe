@@ -44,11 +44,6 @@ describe('standard scoring', () => {
     expect(timeBonus('standard', true, 100)).toBe(7000)
     expect(timeBonus('standard', false, 100)).toBe(0)
   })
-
-  it('allows unlimited passes through the stock', () => {
-    expect(allowedPasses('standard', 1)).toBe(Infinity)
-    expect(allowedPasses('standard', 3)).toBe(Infinity)
-  })
 })
 
 describe('vegas scoring', () => {

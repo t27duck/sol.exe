@@ -4,7 +4,7 @@ import { drawCard, gameState, openMenuItem, selectGame } from './helpers.js'
 /** Where the game in progress is saved; see src/state/storage.js. */
 const GAME_KEY = 'solexe.game'
 
-test('a game in progress is picked up again after a reload', async ({ page }) => {
+test('a game in progress is picked up again after a reload', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -24,7 +24,7 @@ test('a game in progress is picked up again after a reload', async ({ page }) =>
   expect(after.tableau).toEqual(before.tableau)
 })
 
-test('abandoning a game counts it as a loss in the statistics', async ({ page }) => {
+test('abandoning a game counts it as a loss in the statistics', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -39,7 +39,7 @@ test('abandoning a game counts it as a loss in the statistics', async ({ page })
   await expect(dialog.locator('tr', { hasText: 'Games won' })).toContainText('0')
 })
 
-test('a corrupt save is discarded rather than breaking the game', async ({ page }) => {
+test('a corrupt save is discarded rather than breaking the game', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -61,23 +61,26 @@ function setHidden(page, hidden) {
   }, hidden)
 }
 
-test('the clock stops while the game is hidden', async ({ page }) => {
+test('the clock stops while the game is hidden', { tag: '@once' }, async ({ page }) => {
+  await page.clock.install()
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
   await drawCard(page)
-  await expect.poll(async () => (await gameState(page)).elapsed, { timeout: 3000 }).toBeGreaterThan(0)
+  await page.clock.runFor(2000)
+  expect((await gameState(page)).elapsed).toBeGreaterThan(0)
 
   await setHidden(page, true)
   const away = (await gameState(page)).elapsed
-  await page.waitForTimeout(2500)
+  await page.clock.runFor(5000)
   expect((await gameState(page)).elapsed).toBe(away)
 
   await setHidden(page, false)
-  await expect.poll(async () => (await gameState(page)).elapsed, { timeout: 3000 }).toBeGreaterThan(away)
+  await page.clock.runFor(2000)
+  expect((await gameState(page)).elapsed).toBeGreaterThan(away)
 })
 
-test('leaving the page saves the game', async ({ page }) => {
+test('leaving the page saves the game', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
   await selectGame(page, 4242)

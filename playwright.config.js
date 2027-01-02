@@ -1,8 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const ONCE = /@once/
+
 /**
  * End-to-end tests run against a production build, so the service worker, the manifest and the
  * real asset URLs are all exercised rather than the dev server's approximations.
+ *
+ * A test tagged `@once` checks something the screen has no bearing on -- saving, statistics, the
+ * clock, what a key does -- and runs on the desktop alone. Leave the tag off anything that
+ * depends on where things are, how big they are, or touch.
  */
 export default defineConfig({
   testDir: './tests/e2e',
@@ -16,9 +22,10 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile-portrait', use: { ...devices['Pixel 7'] } },
+    { name: 'mobile-portrait', grepInvert: ONCE, use: { ...devices['Pixel 7'] } },
     {
       name: 'mobile-landscape',
+      grepInvert: ONCE,
       use: { ...devices['Pixel 7 landscape'] },
     },
   ],

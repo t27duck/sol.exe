@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardPoint, dragTo, drawCard, openMenuItem } from './helpers.js'
-
-/** @param {import('@playwright/test').Page} page @param {string} name */
-async function playGame(page, name) {
-  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
-  await page.getByRole('menuitemradio', { name }).click()
-  await page.waitForTimeout(200)
-}
+import { cardPoint, dragTo, drawCard, openMenuItem, playGame, winByCode } from './helpers.js'
 
 /**
  * Sets up a known position on the base row and hands it back to the app: the base row is free
@@ -91,25 +84,26 @@ test('the stock turns three onto the waste, and Ctrl+Z takes them back', async (
   await expect(page.locator('#status-score')).toHaveText('Score: 0')
 })
 
-test('draw one is chosen in Options', async ({ page }) => {
+test('draw one and the number of passes are chosen in Options', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Game', 'Options…')
   await expect(page.getByLabel('Draw three')).toBeChecked()
+  await expect(page.getByLabel('Unlimited')).toBeChecked()
   await page.getByLabel('Draw one').check()
+  await page.getByLabel('Three times').check()
   await page.getByRole('button', { name: 'OK' }).click()
-  await expect.poll(() => page.evaluate(() => globalThis.solitaire.state.drawCount)).toBe(1)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { drawCount, maxPasses } = globalThis.solitaire.state
+        return { drawCount, maxPasses }
+      }),
+    )
+    .toEqual({ drawCount: 1, maxPasses: 3 })
   await drawCard(page)
   expect(await page.evaluate(() => globalThis.solitaire.state.waste.length)).toBe(1)
 })
 
-test('the number of passes is chosen in Options', async ({ page }) => {
-  await openMenuItem(page, 'Game', 'Options…')
-  await expect(page.getByLabel('Unlimited')).toBeChecked()
-  await page.getByLabel('Three times').check()
-  await page.getByRole('button', { name: 'OK' }).click()
-  await expect.poll(() => page.evaluate(() => globalThis.solitaire.state.maxPasses)).toBe(3)
-})
-
-test('the keyboard picks a pair from the base row', async ({ page }) => {
+test('the keyboard picks a pair from the base row', { tag: '@once' }, async ({ page }) => {
   await baseRow(page, ['6S', '7H'])
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight') // brings the cursor out on the base row's first card
@@ -120,12 +114,10 @@ test('the keyboard picks a pair from the base row', async ({ page }) => {
   await expect.poll(() => discard(page)).toEqual(['6S', '7H'])
 })
 
-test('a win sweeps everything to the discard pile and offers another deal', async ({ page }) => {
+test('a win sweeps everything to the discard pile and offers another deal', { tag: '@once' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('#board').focus()
-  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
-    await page.keyboard.press(key)
-  }
+  await winByCode(page)
   await expect(page.getByRole('dialog')).toContainText('You cleared the pyramid')
   expect(await discard(page)).toHaveLength(52)
 })

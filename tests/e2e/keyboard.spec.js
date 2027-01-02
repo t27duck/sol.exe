@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { boxOf, gameState, selectGame } from './helpers.js'
+import { boxOf, gameState, openingMove, placeAce, selectGame } from './helpers.js'
 
 /** A deal with an opening column-to-column move and all four aces still in the stock. */
 const OPENING_GAME = 1
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await selectGame(page, OPENING_GAME)
 })
 
-test('the first arrow key brings the cursor out on the first column', async ({ page }) => {
+test('the first arrow key brings the cursor out on the first column', { tag: '@once' }, async ({ page }) => {
   await expect(cursor(page)).toHaveCount(0)
 
   await press(page, 'ArrowRight')
@@ -39,7 +39,7 @@ test('touching the board puts the cursor away', async ({ page }) => {
   await expect(cursor(page)).toHaveCount(0)
 })
 
-test('Space on the stock turns a card', async ({ page }) => {
+test('Space on the stock turns a card', { tag: '@once' }, async ({ page }) => {
   await press(page, 'ArrowUp') // out
   await press(page, 'ArrowUp') // up from the first column to the stock
   await expect(cursor(page)).toHaveAttribute('data-pile', 'stock')
@@ -51,22 +51,8 @@ test('Space on the stock turns a card', async ({ page }) => {
   await expect(page.locator('#announcer')).toContainText('Stock, 23 cards')
 })
 
-test('picks a card up with Enter and puts it down on another column', async ({ page }) => {
-  const plan = await page.evaluate(() => {
-    const { state } = globalThis.solitaire
-    const red = (card) => card.suit === 'H' || card.suit === 'D'
-    for (let from = 0; from < 7; from++) {
-      const card = state.tableau[from].at(-1)
-      for (let to = 0; to < 7; to++) {
-        const target = state.tableau[to].at(-1)
-        if (from === to || !card || !target) continue
-        if (red(card) !== red(target) && card.rank === target.rank - 1) return { card: card.id, from, to }
-      }
-    }
-    return null
-  })
-  test.skip(plan === null, 'this deal has no opening column-to-column move')
-  if (!plan) return
+test('picks a card up with Enter and puts it down on another column', { tag: '@once' }, async ({ page }) => {
+  const plan = await openingMove(page)
 
   await press(page, 'ArrowRight') // out, on the first column
   await press(page, 'ArrowRight', plan.from)
@@ -85,7 +71,7 @@ test('picks a card up with Enter and puts it down on another column', async ({ p
   await expect(cursor(page)).toHaveAttribute('data-card', plan.card)
 })
 
-test('Escape puts the picked-up cards back', async ({ page }) => {
+test('Escape puts the picked-up cards back', { tag: '@once' }, async ({ page }) => {
   await press(page, 'ArrowRight')
   await press(page, 'Enter')
   await expect(page.locator('.card--selected')).toHaveCount(1)
@@ -94,17 +80,8 @@ test('Escape puts the picked-up cards back', async ({ page }) => {
   await expect(page.locator('.card--selected')).toHaveCount(0)
 })
 
-test('F sends the card under the cursor to a foundation', async ({ page }) => {
-  const ace = await page.evaluate(() => {
-    const { state, refresh } = globalThis.solitaire
-    const piles = [state.stock, state.waste, ...state.tableau]
-    const pile = /** @type {any[]} */ (piles.find((cards) => cards.some((c) => c.rank === 1)))
-    const card = pile.splice(pile.findIndex((c) => c.rank === 1), 1)[0]
-    card.faceUp = true
-    state.tableau[0].push(card)
-    refresh()
-    return card.id
-  })
+test('F sends the card under the cursor to a foundation', { tag: '@once' }, async ({ page }) => {
+  const ace = await placeAce(page, 0)
 
   await press(page, 'ArrowRight')
   await expect(cursor(page)).toHaveAttribute('data-card', ace)
@@ -113,7 +90,7 @@ test('F sends the card under the cursor to a foundation', async ({ page }) => {
   expect((await gameState(page)).foundations.flat()).toContain(ace)
 })
 
-test('F10 opens the menu, the arrows walk it and Escape hands focus back', async ({ page }) => {
+test('F10 opens the menu, the arrows walk it and Escape hands focus back', { tag: '@once' }, async ({ page }) => {
   await press(page, 'ArrowRight')
   await press(page, 'F10')
 
@@ -132,7 +109,7 @@ test('F10 opens the menu, the arrows walk it and Escape hands focus back', async
   await expect(page.locator('#board')).toBeFocused()
 })
 
-test('choosing a menu item from the keyboard runs it', async ({ page }) => {
+test('choosing a menu item from the keyboard runs it', { tag: '@once' }, async ({ page }) => {
   await press(page, 'F10')
   await press(page, 'ArrowDown') // past Deal, onto Undo
   await press(page, 'ArrowUp')
@@ -142,7 +119,7 @@ test('choosing a menu item from the keyboard runs it', async ({ page }) => {
   expect((await gameState(page)).gameNumber).not.toBe(OPENING_GAME)
 })
 
-test('Alt on its own opens the menu, but not as part of a shortcut', async ({ page }) => {
+test('Alt on its own opens the menu, but not as part of a shortcut', { tag: '@once' }, async ({ page }) => {
   await page.keyboard.down('Alt')
   await page.keyboard.press('z')
   await page.keyboard.up('Alt')
@@ -154,7 +131,7 @@ test('Alt on its own opens the menu, but not as part of a shortcut', async ({ pa
   await expect(page.getByRole('menu')).toHaveCount(0)
 })
 
-test('undo is announced', async ({ page }) => {
+test('undo is announced', { tag: '@once' }, async ({ page }) => {
   await press(page, 'ArrowUp', 2) // onto the stock
   await press(page, ' ')
   await page.keyboard.press('Control+z')

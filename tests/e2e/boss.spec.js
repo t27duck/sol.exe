@@ -65,7 +65,7 @@ test('covers a dialog, which is still there afterwards', async ({ page }) => {
   await expect(page.locator('.dialog')).toContainText('Options')
 })
 
-test('game keys do not reach the game', async ({ page }) => {
+test('game keys do not reach the game', { tag: '@once' }, async ({ page }) => {
   await drawCard(page)
   const before = await gameState(page)
   await page.keyboard.press('F4')
@@ -78,7 +78,7 @@ test('game keys do not reach the game', async ({ page }) => {
   await expect(page.locator('.menu')).toHaveCount(0)
 })
 
-test('cells can be edited, and totals follow', async ({ page }) => {
+test('cells can be edited, and totals follow', { tag: '@once' }, async ({ page }) => {
   await page.keyboard.press('F4')
   await cell(page, 'B5').click()
   await page.keyboard.type('200000')
@@ -92,7 +92,7 @@ test('cells can be edited, and totals follow', async ({ page }) => {
   await expect(cell(page, 'B6')).toHaveText('22,400')
 })
 
-test('the clock stops while it is up', async ({ page }) => {
+test('the clock stops while it is up', { tag: '@once' }, async ({ page }) => {
   await page.clock.install()
   await page.reload()
   await drawCard(page)
@@ -107,7 +107,7 @@ test('the clock stops while it is up', async ({ page }) => {
   expect((await gameState(page)).elapsed).toBeGreaterThan(before)
 })
 
-test('the other players wait for it to go', async ({ page }) => {
+test('the other players wait for it to go', { tag: '@once' }, async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
   await page.getByRole('menuitemradio', { name: 'Crazy Eights' }).click()
   const played = () => page.evaluate(() => JSON.stringify(globalThis.solitaire.state))
@@ -124,7 +124,7 @@ test('the other players wait for it to go', async ({ page }) => {
   await expect.poll(played).not.toBe(before)
 })
 
-test('the win waits behind it', async ({ page }) => {
+test('the win waits behind it', { tag: '@once' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => {
     const solitaire = globalThis.solitaire

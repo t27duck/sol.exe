@@ -147,16 +147,6 @@ describe('removing cards', () => {
     expect(removeKing(state, 't21')).toBe(true)
     expect(state.discard.map((card) => card.id)).toEqual(['KC'])
   })
-
-  it('is won once the pyramid is clear, whatever is left in the stock', () => {
-    const state = emptyGame()
-    state.stock = [down(2, 'S')]
-    state.pyramid[0] = [up(13, 'S')]
-    removeKing(state, 't0')
-    expect(state.status).toBe('won')
-    undo(state)
-    expect(state.status).toBe('playing')
-  })
 })
 
 describe('the stock', () => {
@@ -213,12 +203,6 @@ describe('scoring', () => {
     // Below zero is allowed, and undo puts every point back.
     while (undo(state));
     expect(state.score).toBe(0)
-  })
-
-  it('may go below zero', () => {
-    const state = createPyramid({ gameNumber: 4, drawCount: 1 })
-    draw(state)
-    expect(state.score).toBe(-1)
   })
 })
 

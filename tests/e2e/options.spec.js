@@ -43,21 +43,13 @@ test('draw three turns three cards and fans them', async ({ page }) => {
   expect(new Set(positions).size).toBe(3)
 })
 
-test('vegas scoring stakes 52 dollars up front', async ({ page }) => {
+test('vegas scoring stakes 52 dollars up front', { tag: '@once' }, async ({ page }) => {
   await setOptions(page, { Vegas: true })
   expect((await gameState(page)).score).toBe(-52)
   await expect(page.locator('#status-score')).toHaveText('Score: $-52')
 })
 
-test('a timed game shows and runs a clock', async ({ page }) => {
-  await setOptions(page, { 'Timed game': true })
-  await expect(page.locator('#status-time')).toHaveText('Time: 0:00')
-
-  await drawCard(page)
-  await expect(page.locator('#status-time')).not.toHaveText('Time: 0:00', { timeout: 3000 })
-})
-
-test('a timed, scored game still shows the game number', async ({ page }) => {
+test('a timed, scored game still shows the game number, and runs a clock', async ({ page }) => {
   await setOptions(page, { 'Timed game': true })
   const { gameNumber } = await gameState(page)
 
@@ -65,9 +57,12 @@ test('a timed, scored game still shows the game number', async ({ page }) => {
   await expect(page.locator('#status-time')).toHaveText('Time: 0:00')
   await expect(page.locator('#status-game')).toHaveText(`Game #${gameNumber}`)
   await expect(page.locator('#status-game')).toBeVisible()
+
+  await drawCard(page)
+  await expect(page.locator('#status-time')).not.toHaveText('Time: 0:00', { timeout: 3000 })
 })
 
-test('small cards are in large print unless it is turned off', async ({ page }) => {
+test('small cards are in large print unless it is turned off', { tag: '@once' }, async ({ page }) => {
   const face = page.locator('.card__face').first()
   const ordinary = await face.evaluate((/** @type {HTMLImageElement} */ node) => node.src)
 
@@ -103,7 +98,7 @@ test('the status bar can be turned off', async ({ page }) => {
   await expect(page.locator('#statusbar')).toBeHidden()
 })
 
-test('options and the chosen deck survive a reload', async ({ page }) => {
+test('options and the chosen deck survive a reload', { tag: '@once' }, async ({ page }) => {
   await setOptions(page, { 'Draw three': true, Vegas: true })
 
   await openMenuItem(page, 'Game', 'Deck…')
@@ -126,7 +121,7 @@ test('options and the chosen deck survive a reload', async ({ page }) => {
   expect(backAfter).toBe(backBefore)
 })
 
-test('a game ended by changing the rules is scored by the rules it was played under', async ({
+test('a game ended by changing the rules is scored by the rules it was played under', { tag: '@once' }, async ({
   page,
 }) => {
   // A Standard game with points on the board...

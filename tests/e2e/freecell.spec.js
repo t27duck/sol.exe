@@ -93,7 +93,7 @@ test('spare cards wait while the player holds a card', async ({ page }) => {
   await expect.poll(async () => (await table(page)).foundations[0]).toEqual(['AS', '2S'])
 })
 
-test('spare cards stay put when that is turned off', async ({ page }) => {
+test('spare cards stay put when that is turned off', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Game', 'Options…')
   await page.getByLabel('Send spare cards home').uncheck()
   await page.getByRole('button', { name: 'OK' }).click()
@@ -104,7 +104,7 @@ test('spare cards stay put when that is turned off', async ({ page }) => {
   expect(await table(page)).toMatchObject({ cells: [['9C'], [], [], []], foundations: [[], [], [], []] })
 })
 
-test('plays the last cards out to a win', async ({ page }) => {
+test('plays the last cards out to a win', { tag: '@once' }, async ({ page }) => {
   await arrange(page, [['KS', 'QH'], ['KH', 'QS'], ['KC', 'QD'], ['KD', 'QC']], { S: 11, H: 11, C: 11, D: 11 })
   const at = await cardPoint(page, 'QH')
   await page.mouse.dblclick(at.x, at.y)
@@ -113,7 +113,7 @@ test('plays the last cards out to a win', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('You win')
 })
 
-test('the keyboard reaches the cells and foundations', async ({ page }) => {
+test('the keyboard reaches the cells and foundations', { tag: '@once' }, async ({ page }) => {
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowDown')
   await expect(page.locator('#announcer')).toContainText('Column 1')
@@ -159,7 +159,7 @@ test('explains a run too long to move', async ({ page }) => {
   await expect(page.locator('#status-message')).toHaveText('Only room to move 1 card to an empty column, not 2.')
 })
 
-test('statistics leave out what FreeCell does not keep', async ({ page }) => {
+test('statistics leave out what FreeCell does not keep', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Game', 'Statistics…')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Best time')

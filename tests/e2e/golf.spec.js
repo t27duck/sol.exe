@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardPoint, dragTo, drawCard, openMenuItem, pilePoint } from './helpers.js'
-
-/** @param {import('@playwright/test').Page} page @param {string} name */
-async function playGame(page, name) {
-  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
-  await page.getByRole('menuitemradio', { name }).click()
-  await page.waitForTimeout(200)
-}
+import { cardPoint, dragTo, drawCard, openMenuItem, pilePoint, playGame, winByCode } from './helpers.js'
 
 /**
  * Puts known cards on the waste and at the foot of the first columns, trading places with
@@ -77,42 +70,32 @@ test('turning the stock counts down and undo counts back up', async ({ page }) =
   await expect(page.locator('.board__panel')).toHaveText('16')
 })
 
-test('the wrap option lets an Ace go on a King', async ({ page }) => {
+test('the options decide what may be played on a King', { tag: '@once' }, async ({ page }) => {
+  await arrange(page, 'KS', ['QH', 'AH'])
+  for (const id of ['QH', 'AH']) {
+    const at = await cardPoint(page, id)
+    await page.mouse.click(at.x, at.y)
+    await page.waitForTimeout(250)
+    expect(await wasteTop(page)).toBe('KS')
+  }
+
   await openMenuItem(page, 'Game', 'Options…')
   await page.getByLabel('Wrap King and Ace').check()
   await page.getByLabel('Nothing plays on a King').uncheck()
   await page.getByRole('button', { name: 'OK' }).click()
   await page.waitForTimeout(200)
-  expect(await page.evaluate(() => globalThis.solitaire.state.wrap)).toBe(true)
 
-  await arrange(page, 'KS', ['AH'])
-  const at = await cardPoint(page, 'AH')
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => wasteTop(page)).toBe('AH')
+  for (const id of ['QH', 'AH']) {
+    await arrange(page, 'KS', [id])
+    const at = await cardPoint(page, id)
+    await page.mouse.click(at.x, at.y)
+    await expect.poll(() => wasteTop(page)).toBe(id)
+  }
 })
 
-test('a Queen goes on a King only with the option turned off', async ({ page }) => {
-  await arrange(page, 'KS', ['QH'])
-  let at = await cardPoint(page, 'QH')
-  await page.mouse.click(at.x, at.y)
-  await page.waitForTimeout(250)
-  expect(await wasteTop(page)).toBe('KS')
-
-  await openMenuItem(page, 'Game', 'Options…')
-  await page.getByLabel('Nothing plays on a King').uncheck()
-  await page.getByRole('button', { name: 'OK' }).click()
-  await page.waitForTimeout(200)
-  await arrange(page, 'KS', ['QH'])
-  at = await cardPoint(page, 'QH')
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => wasteTop(page)).toBe('QH')
-})
-
-test('a win sweeps every card away and offers another deal', async ({ page }) => {
+test('a win sweeps every card away and offers another deal', { tag: '@once' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('#board').focus()
-  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
-    await page.keyboard.press(key)
-  }
+  await winByCode(page)
   await expect(page.getByRole('dialog')).toContainText('You cleared every column')
 })

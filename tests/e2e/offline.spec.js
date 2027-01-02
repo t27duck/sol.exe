@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.describe.configure({ mode: 'serial' })
 
-test('installs a manifest and icons', async ({ page }) => {
+test('installs a manifest and icons', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
 
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href')
@@ -23,7 +23,7 @@ test('installs a manifest and icons', async ({ page }) => {
   }
 })
 
-test('keeps working with the network switched off', async ({ page, context }) => {
+test('keeps working with the network switched off', { tag: '@once' }, async ({ page, context }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 

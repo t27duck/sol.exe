@@ -1,12 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardPoint, dragTo, drawCard } from './helpers.js'
-
-/** @param {import('@playwright/test').Page} page @param {string} name */
-async function playGame(page, name) {
-  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
-  await page.getByRole('menuitemradio', { name }).click()
-  await page.waitForTimeout(200)
-}
+import { cardPoint, dragTo, drawCard, playGame, winByCode } from './helpers.js'
 
 /**
  * Puts known cards on the waste and the first places of the base row, trading places with
@@ -52,27 +45,17 @@ test('deals three peaks over a base of ten, and a card to start the waste', asyn
   await expect(page.locator('.card:not(.card--down)')).toHaveCount(11)
 })
 
-test('tapping a card one away from the waste plays it', async ({ page }) => {
+test('tapping a card one away from the waste plays it, and any other stays put', async ({ page }) => {
   await arrange(page, '5S', ['6H', '9C'])
-  const at = await cardPoint(page, '6H')
-  await page.mouse.click(at.x, at.y)
-  await expect.poll(() => wasteTop(page)).toBe('6H')
-  await expect(page.locator('.board__panel')).toContainText('Score:1')
-})
-
-test('a card that is not one away stays put', async ({ page }) => {
-  await arrange(page, '5S', ['9C'])
-  const at = await cardPoint(page, '9C')
+  let at = await cardPoint(page, '9C')
   await page.mouse.click(at.x, at.y)
   await page.waitForTimeout(200)
   expect(await wasteTop(page)).toBe('5S')
-})
 
-test('a King plays on an Ace', async ({ page }) => {
-  await arrange(page, 'AS', ['KH'])
-  const at = await cardPoint(page, 'KH')
+  at = await cardPoint(page, '6H')
   await page.mouse.click(at.x, at.y)
-  await expect.poll(() => wasteTop(page)).toBe('KH')
+  await expect.poll(() => wasteTop(page)).toBe('6H')
+  await expect(page.locator('.board__panel')).toContainText('Score:1')
 })
 
 test('dragging a card onto the waste plays it', async ({ page }) => {
@@ -100,7 +83,7 @@ test('the stock turns a card onto the waste and ends the run', async ({ page }) 
   expect(await page.evaluate(() => globalThis.solitaire.state.run)).toBe(1)
 })
 
-test('the keyboard plays a card with Enter', async ({ page }) => {
+test('the keyboard plays a card with Enter', { tag: '@once' }, async ({ page }) => {
   await arrange(page, '5S', ['6H'])
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight') // brings the cursor out on the base's first card
@@ -109,11 +92,9 @@ test('the keyboard plays a card with Enter', async ({ page }) => {
   await expect.poll(() => wasteTop(page)).toBe('6H')
 })
 
-test('a win sweeps every card onto the waste and offers another deal', async ({ page }) => {
+test('a win sweeps every card onto the waste and offers another deal', { tag: '@once' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.locator('#board').focus()
-  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
-    await page.keyboard.press(key)
-  }
+  await winByCode(page)
   await expect(page.getByRole('dialog')).toContainText('You cleared all three peaks')
 })

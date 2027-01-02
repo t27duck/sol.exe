@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { cardPoint, dragTo, gameState, openMenuItem, pilePoint } from './helpers.js'
+import { cardPoint, dragTo, gameState, openMenuItem, pilePoint, winByCode } from './helpers.js'
 
 /**
  * Puts the board one card away from home, with nothing face down, which is the position the
@@ -36,7 +36,7 @@ async function nearlyWon(page) {
   })
 }
 
-test('auto-finish can be turned off, and picks up again when turned back on', async ({ page }) => {
+test('auto-finish can be turned off, and picks up again when turned back on', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -65,7 +65,8 @@ test('finishes itself, runs the cascade and offers another deal', async ({ page 
 
   await expect(page.locator('#board')).toHaveClass(/board--cascading/, { timeout: 5000 })
   expect((await gameState(page)).status).toBe('won')
-  await expect(page.locator('#status-message')).toHaveText('You win!')
+  // The message is a live region, so this is also what a screen reader announces.
+  await expect(page.getByRole('status')).toHaveText('You win!')
 
   // The cascade renders below the display's pixel ratio on purpose: its canvas and the card
   // bitmaps it blits both cost memory in proportion to this, and none of it is visible on
@@ -106,7 +107,7 @@ test('finishes itself, runs the cascade and offers another deal', async ({ page 
   await expect(stats.locator('tr', { hasText: 'Win rate' })).toContainText('100%')
 })
 
-test('a vegas win pays out five dollars a card', async ({ page }) => {
+test('a vegas win pays out five dollars a card', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -190,7 +191,7 @@ test('an auto-finish that cannot finish stops, and resumes after the player move
   expect((await gameState(page)).status).toBe('won')
 })
 
-test('undoing the move that won does not replay it', async ({ page }) => {
+test('undoing the move that won does not replay it', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -208,7 +209,7 @@ test('undoing the move that won does not replay it', async ({ page }) => {
   expect(state.tableau[0].map((card) => card.id)).toEqual(['KD'])
 })
 
-test('the Konami code skips to the win without touching the statistics', async ({ page }) => {
+test('the Konami code skips to the win without touching the statistics', { tag: '@once' }, async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
 
@@ -217,8 +218,7 @@ test('the Konami code skips to the win without touching the statistics', async (
   await page.mouse.click(stock.x, stock.y)
   await expect.poll(async () => (await gameState(page)).moves).toBe(1)
 
-  const code = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
-  for (const key of [...code, 'ArrowLeft', 'ArrowRight', 'b', 'a']) await page.keyboard.press(key)
+  await winByCode(page)
 
   await expect(page.locator('#board')).toHaveClass(/board--cascading/, { timeout: 5000 })
   const state = await gameState(page)
@@ -237,19 +237,7 @@ test('the Konami code skips to the win without touching the statistics', async (
   await expect(stats.locator('tr', { hasText: 'Games played' })).toContainText('0')
 })
 
-test('Escape stops the cascade and leaves the deal-again dialog up', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('.card')).toHaveCount(52)
-
-  await nearlyWon(page)
-  await expect(page.locator('#board')).toHaveClass(/board--cascading/, { timeout: 5000 })
-
-  await page.keyboard.press('Escape')
-  await expect(page.locator('#board')).not.toHaveClass(/board--cascading/)
-  await expect(page.locator('dialog[open]')).toContainText('You win')
-})
-
-test('with reduced motion the win skips the cascade', async ({ page }) => {
+test('with reduced motion the win skips the cascade', { tag: '@once' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await expect(page.locator('.card')).toHaveCount(52)
@@ -258,12 +246,4 @@ test('with reduced motion the win skips the cascade', async ({ page }) => {
   await expect(page.locator('dialog[open]')).toContainText('You win', { timeout: 5000 })
   await expect(page.locator('#board')).not.toHaveClass(/board--cascading/)
   expect((await gameState(page)).foundations.flat()).toHaveLength(52)
-})
-
-test('the win is announced to screen readers', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('.card')).toHaveCount(52)
-
-  await nearlyWon(page)
-  await expect(page.getByRole('status')).toHaveText('You win!', { timeout: 5000 })
 })

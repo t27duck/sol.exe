@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.card')).toHaveCount(52)
 })
 
-test('F1 opens the contents and Escape closes it', async ({ page }) => {
+test('F1 opens the contents and Escape closes it', { tag: '@once' }, async ({ page }) => {
   await page.keyboard.press('F1')
   await expect(help(page)).toBeVisible()
   await expect(heading(page)).toHaveText('Contents')
@@ -26,7 +26,7 @@ test('F1 opens the contents and Escape closes it', async ({ page }) => {
   await expect(help(page)).toBeHidden()
 })
 
-test('links, Back and the browse buttons move between topics', async ({ page }) => {
+test('links, Back and the browse buttons move between topics', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Help', 'Contents')
   await expect(go(page, 'Back')).toHaveAttribute('aria-disabled', 'true')
 
@@ -80,7 +80,7 @@ test('a dotted word pops up its definition, inside the window', async ({ page })
   await expect(help(page)).toBeHidden()
 })
 
-test('keys pressed in Help stay out of the game', async ({ page }) => {
+test('keys pressed in Help stay out of the game', { tag: '@once' }, async ({ page }) => {
   await drawCard(page)
   const before = await gameState(page)
   await page.keyboard.press('F1')
@@ -98,7 +98,7 @@ test('keys pressed in Help stay out of the game', async ({ page }) => {
   expect(after.waste).toEqual(before.waste)
 })
 
-test('F1 does nothing behind a dialog', async ({ page }) => {
+test('F1 does nothing behind a dialog', { tag: '@once' }, async ({ page }) => {
   await openMenuItem(page, 'Game', 'Statistics…')
   await page.keyboard.press('F1')
   await expect(help(page)).toBeHidden()
@@ -163,7 +163,15 @@ test('the window can be dragged and resized on a desktop', async ({ page, isMobi
   expect(thrown.x + thrown.width).toBeGreaterThan(50)
 })
 
-for (const id of ['spider', 'pyramid', 'tripeaks', 'golf', 'freecell']) {
+/** Every game but Klondike, whose Help the tests above read through. */
+const OTHER_GAMES = ['spider', 'pyramid', 'tripeaks', 'golf', 'freecell', 'cruel', 'hearts', 'eights']
+
+test('no game is missing from the list of those whose Help is checked', { tag: '@once' }, async ({ page }) => {
+  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
+  await expect(page.getByRole('menuitemradio')).toHaveCount(OTHER_GAMES.length + 1)
+})
+
+for (const id of OTHER_GAMES) {
   test(`${id} has its own topics, and none needs scrolling sideways`, async ({ page }) => {
     await page.evaluate((game) => globalThis.solitaire.switchGame(game), id)
     await openMenuItem(page, 'Help', 'How to Play')

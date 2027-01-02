@@ -101,3 +101,73 @@ export async function openMenuItem(page, menu, item) {
   await page.getByRole('menuitem', { name: menu, exact: true }).click()
   await page.getByRole('menuitem', { name: item }).click()
 }
+
+/**
+ * Changes to another game from the Play menu.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+export async function playGame(page, name) {
+  await page.getByRole('menuitem', { name: 'Play', exact: true }).click()
+  await page.getByRole('menuitemradio', { name }).click()
+  await page.waitForTimeout(200)
+}
+
+/** Types the Konami code, which wins whatever game is being played. */
+export async function winByCode(page) {
+  const arrows = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight']
+  for (const key of [...arrows, 'b', 'a']) await page.keyboard.press(key)
+}
+
+/**
+ * The first move the deal offers between two columns. Fails if there is none, so deal a known
+ * game first.
+ * @param {import('@playwright/test').Page} page
+ */
+export async function openingMove(page) {
+  const found = await page.evaluate(() => {
+    const { state, variant } = globalThis.solitaire
+    for (let from = 0; from < state.tableau.length; from++) {
+      for (let to = 0; to < state.tableau.length; to++) {
+        if (from === to || !variant.canMove(state, `t${from}`, `t${to}`, 1)) continue
+        return { card: state.tableau[from].at(-1).id, onto: state.tableau[to].at(-1).id, from, to }
+      }
+    }
+    return null
+  })
+  if (!found) throw new Error('this deal has no opening column-to-column move')
+  return found
+}
+
+/**
+ * Moves an ace from wherever it was dealt to the end of a Klondike column.
+ * @param {import('@playwright/test').Page} page
+ * @param {number} column
+ * @returns {Promise<string>} its id
+ */
+export function placeAce(page, column) {
+  return page.evaluate((column) => {
+    const { state, refresh } = globalThis.solitaire
+    const piles = [state.stock, state.waste, ...state.tableau]
+    const pile = /** @type {any[]} */ (piles.find((cards) => cards.some((c) => c.rank === 1)))
+    const card = pile.splice(pile.findIndex((c) => c.rank === 1), 1)[0]
+    card.faceUp = true
+    state.tableau[column].push(card)
+    refresh()
+    return card.id
+  }, column)
+}
+
+/**
+ * Turns cards until an ace is on top of the waste. Fails if one pass does not find one.
+ * @param {import('@playwright/test').Page} page
+ * @returns {Promise<string>} its id
+ */
+export async function drawToAce(page) {
+  for (let i = 0; i < 24; i++) {
+    await drawCard(page)
+    const top = (await gameState(page)).waste.at(-1)
+    if (top?.startsWith('A')) return top
+  }
+  throw new Error('no ace reached the waste in one pass')
+}

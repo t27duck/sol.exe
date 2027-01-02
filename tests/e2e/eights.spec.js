@@ -110,7 +110,7 @@ test('an eight asks for a suit, and can be taken back', async ({ page }) => {
   await expect(page.locator('.board__label--plaque')).toContainText('Diamonds')
 })
 
-test('the question about the suit survives a reload', async ({ page }) => {
+test('the question about the suit survives a reload', { tag: '@once' }, async ({ page }) => {
   await setTable(page, { hands: [['4D', '5D', '8C'], ...OTHERS], waste: '9H' })
   await clickCard(page, '8C')
   await expect(page.locator('dialog[open]')).toBeVisible()
@@ -142,7 +142,7 @@ test('going out shows the cards, scores them and deals again', async ({ page }) 
   await expect.poll(async () => (await table(page)).round).toBe(1)
 })
 
-test('the highest score at 200 wins, with the cascade', async ({ page }) => {
+test('the highest score at 200 wins, with the cascade', { tag: '@once' }, async ({ page }) => {
   await setTable(page, { hands: [['3H'], ['8S'], ['KD'], ['AC']], waste: '9H', sheet: [[150, 20, 0, 0]] })
   await clickCard(page, '3H')
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).click()
@@ -151,7 +151,7 @@ test('the highest score at 200 wins, with the cascade', async ({ page }) => {
   await expect(page.locator('dialog[open]')).toContainText('You win with 211 points!')
 })
 
-test('somebody else getting there is a loss', async ({ page }) => {
+test('somebody else getting there is a loss', { tag: '@once' }, async ({ page }) => {
   await setTable(page, { hands: [['3D'], ['3H'], ['KD'], ['AC']], waste: '9H', turn: 1, sheet: [[50, 190, 0, 0]] })
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).click()
   await expect(page.locator('dialog[open]')).toContainText('Pauline wins with 204 points. You have 50.')
@@ -161,7 +161,7 @@ test('somebody else getting there is a loss', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Games won/ })).toContainText('0')
 })
 
-test('the keyboard plays an eight and calls a suit', async ({ page }) => {
+test('the keyboard plays an eight and calls a suit', { tag: '@once' }, async ({ page }) => {
   await setTable(page, { hands: [['8C', '4D', '5D'], ...OTHERS], waste: '9H' })
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight')
@@ -185,7 +185,7 @@ test('a long hand can still be played from', async ({ page }) => {
   expect((await table(page)).waste.slice(0, 2)).toEqual(['KC', 'AC'])
 })
 
-test('the longest message fits the status bar of a phone held upright', async ({ page }) => {
+test('the longest message fits the status bar of a phone held upright', { tag: '@once' }, async ({ page }) => {
   await page.setViewportSize({ width: 411, height: 870 })
   const message = page.locator('#status-message')
   const before = await page.locator('#board').boundingBox()

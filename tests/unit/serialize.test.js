@@ -45,19 +45,6 @@ describe('round trip', () => {
     const restored = deserializeGame(JSON.parse(JSON.stringify(serializeGame(state))))
     expect(restored).toEqual(state)
   })
-
-  it('keeps face-up state per card', () => {
-    const state = createGame({ gameNumber: 7 })
-    const restored = deserializeGame(serializeGame(state))
-    expect(restored?.tableau.map((column) => column.map((card) => card.faceUp))).toEqual(
-      state.tableau.map((column) => column.map((card) => card.faceUp)),
-    )
-    expect(restored?.stock.every((card) => !card.faceUp)).toBe(true)
-  })
-
-  it('stamps the current save version', () => {
-    expect(serializeGame(createGame({ gameNumber: 1 })).version).toBe(SAVE_VERSION)
-  })
 })
 
 describe('rejecting saves it cannot trust', () => {

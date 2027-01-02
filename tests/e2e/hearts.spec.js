@@ -117,7 +117,7 @@ test('every word the button can say fits on it', async ({ page }) => {
   }
 })
 
-test('a hand in progress survives a reload', async ({ page }) => {
+test('a hand in progress survives a reload', { tag: '@once' }, async ({ page }) => {
   const hand = (await table(page)).hands[0]
   for (const id of hand.slice(0, 3)) await clickCard(page, id)
   await pressButton(page)
@@ -181,7 +181,7 @@ test('the score sheet closes a hand and deals the next', async ({ page }) => {
   expect((await table(page)).round).toBe(1)
 })
 
-test('F9 shows the scores without disturbing the hand', async ({ page }) => {
+test('F9 shows the scores without disturbing the hand', { tag: '@once' }, async ({ page }) => {
   const before = await table(page)
   await page.keyboard.press('F9')
   await expect(page.locator('dialog[open]')).toContainText('Total')
@@ -189,7 +189,7 @@ test('F9 shows the scores without disturbing the hand', async ({ page }) => {
   expect(await table(page)).toEqual(before)
 })
 
-test('the lowest score at 100 wins, with the cascade', async ({ page }) => {
+test('the lowest score at 100 wins, with the cascade', { tag: '@once' }, async ({ page }) => {
   await lastTrick(page, [10, 95, 30, 40])
   await clickCard(page, '3D')
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).click()
@@ -198,7 +198,7 @@ test('the lowest score at 100 wins, with the cascade', async ({ page }) => {
   await expect(page.locator('dialog[open]')).toContainText('You win with 10 points!')
 })
 
-test('anything else loses, and counts as a loss', async ({ page }) => {
+test('anything else loses, and counts as a loss', { tag: '@once' }, async ({ page }) => {
   await lastTrick(page, [50, 95, 30, 40])
   await clickCard(page, '3D')
   await page.locator('dialog[open]').getByRole('button', { name: 'OK' }).click()
@@ -209,7 +209,7 @@ test('anything else loses, and counts as a loss', async ({ page }) => {
   await expect(page.getByRole('row', { name: /Games won/ })).toContainText('0')
 })
 
-test('the keyboard passes cards', async ({ page }) => {
+test('the keyboard passes cards', { tag: '@once' }, async ({ page }) => {
   await page.locator('#board').focus()
   await page.keyboard.press('ArrowRight')
   await expect(page.locator('#announcer')).toContainText('your hand')
@@ -226,7 +226,7 @@ test('the keyboard passes cards', async ({ page }) => {
   expect((await table(page)).phase).toBe('received')
 })
 
-test('switching away stops the table, and switching back picks it up', async ({ page }) => {
+test('switching away stops the table, and switching back picks it up', { tag: '@once' }, async ({ page }) => {
   const hand = (await table(page)).hands[0]
   for (const id of hand.slice(0, 3)) await clickCard(page, id)
   await pressButton(page)

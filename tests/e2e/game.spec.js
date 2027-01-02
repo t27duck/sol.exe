@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test'
-import { boxOf, cardPoint, dragTo, drawCard, gameState, pilePoint, selectGame } from './helpers.js'
+import {
+  boxOf,
+  cardPoint,
+  dragTo,
+  drawCard,
+  drawToAce,
+  gameState,
+  openingMove,
+  pilePoint,
+  placeAce,
+  selectGame,
+} from './helpers.js'
 
 /** A deal with an opening column-to-column move and all four aces still in the stock. */
 const OPENING_GAME = 1
@@ -62,26 +73,7 @@ test('drags a card onto a legal column and refuses an illegal one', async ({ pag
   await selectGame(page, OPENING_GAME)
   const before = await gameState(page)
 
-  // Read the move out of the live game rather than hard-coding a column, so the test still
-  // describes the rule it is checking.
-  const plan = await page.evaluate(() => {
-    const { state } = globalThis.solitaire
-    const red = (card) => card.suit === 'H' || card.suit === 'D'
-    for (let from = 0; from < 7; from++) {
-      const card = state.tableau[from].at(-1)
-      for (let to = 0; to < 7; to++) {
-        const target = state.tableau[to].at(-1)
-        if (from === to || !card || !target) continue
-        if (red(card) !== red(target) && card.rank === target.rank - 1) {
-          return { card: card.id, onto: target.id, from, to }
-        }
-      }
-    }
-    return null
-  })
-  test.skip(plan === null, 'this deal has no opening column-to-column move')
-  if (!plan) return
-
+  const plan = await openingMove(page)
   await dragTo(page, await cardPoint(page, plan.card), await cardPoint(page, plan.onto))
 
   const after = await gameState(page)
@@ -96,17 +88,7 @@ test('drags a card onto a legal column and refuses an illegal one', async ({ pag
 test('double-clicking sends a card to a foundation', async ({ page }) => {
   await selectGame(page, OPENING_GAME)
 
-  // Turn cards until an ace shows up on the waste, then send it home.
-  let ace = null
-  for (let i = 0; i < 24 && !ace; i++) {
-    await drawCard(page)
-    const state = await gameState(page)
-    const top = state.waste.at(-1)
-    if (top && top.startsWith('A')) ace = top
-  }
-  test.skip(ace === null, 'no ace reached the waste in one pass')
-  if (!ace) return
-
+  const ace = await drawToAce(page)
   const at = await cardPoint(page, ace)
   await page.mouse.dblclick(at.x, at.y)
   await page.waitForTimeout(250)
@@ -120,16 +102,7 @@ test('a card flies to its foundation over the tableau, not under it', async ({ p
   await selectGame(page, OPENING_GAME)
 
   // Put an ace on the last column, so its way home crosses every other column.
-  const ace = await page.evaluate(() => {
-    const { state, refresh } = globalThis.solitaire
-    const piles = [state.stock, state.waste, ...state.tableau]
-    const pile = /** @type {any[]} */ (piles.find((cards) => cards.some((c) => c.rank === 1)))
-    const card = pile.splice(pile.findIndex((c) => c.rank === 1), 1)[0]
-    card.faceUp = true
-    state.tableau[6].push(card)
-    refresh()
-    return card.id
-  })
+  const ace = await placeAce(page, 6)
 
   const at = await cardPoint(page, ace)
   // Slow the slide down enough to look at it mid-flight.
@@ -161,16 +134,7 @@ test('a card dropped nowhere flies back over the tableau, not under it', async (
 
   // An ace on the first column has nowhere to go on the tableau, and its way back from the far
   // side of the board crosses every column that stacks above it.
-  const ace = await page.evaluate(() => {
-    const { state, refresh } = globalThis.solitaire
-    const piles = [state.stock, state.waste, ...state.tableau]
-    const pile = /** @type {any[]} */ (piles.find((cards) => cards.some((c) => c.rank === 1)))
-    const card = pile.splice(pile.findIndex((c) => c.rank === 1), 1)[0]
-    card.faceUp = true
-    state.tableau[0].push(card)
-    refresh()
-    return card.id
-  })
+  const ace = await placeAce(page, 0)
 
   const at = await cardPoint(page, ace)
   const board = await boxOf(page, '#board')
@@ -206,23 +170,7 @@ test('a card dropped nowhere flies back over the tableau, not under it', async (
 test('tapping a card and then a column moves it, which is how a phone plays', async ({ page }) => {
   await selectGame(page, OPENING_GAME)
 
-  const plan = await page.evaluate(() => {
-    const { state } = globalThis.solitaire
-    const red = (card) => card.suit === 'H' || card.suit === 'D'
-    for (let from = 0; from < 7; from++) {
-      const card = state.tableau[from].at(-1)
-      for (let to = 0; to < 7; to++) {
-        const target = state.tableau[to].at(-1)
-        if (from === to || !card || !target) continue
-        if (red(card) !== red(target) && card.rank === target.rank - 1) {
-          return { card: card.id, onto: target.id, to }
-        }
-      }
-    }
-    return null
-  })
-  test.skip(plan === null, 'this deal has no opening column-to-column move')
-  if (!plan) return
+  const plan = await openingMove(page)
 
   const source = await cardPoint(page, plan.card)
   await page.mouse.click(source.x, source.y)
@@ -239,15 +187,7 @@ test('tapping a card and then a column moves it, which is how a phone plays', as
 test('right-clicking a card sends it home', async ({ page }) => {
   await selectGame(page, OPENING_GAME)
 
-  let ace = null
-  for (let i = 0; i < 24 && !ace; i++) {
-    await drawCard(page)
-    const top = (await gameState(page)).waste.at(-1)
-    if (top && top.startsWith('A')) ace = top
-  }
-  test.skip(ace === null, 'no ace reached the waste in one pass')
-  if (!ace) return
-
+  const ace = await drawToAce(page)
   const at = await cardPoint(page, ace)
   await page.mouse.click(at.x, at.y, { button: 'right' })
   await page.waitForTimeout(250)
@@ -255,7 +195,7 @@ test('right-clicking a card sends it home', async ({ page }) => {
   expect((await gameState(page)).foundations.flat()).toContain(ace)
 })
 
-test('F2 deals a new game and Ctrl+Z takes a move back', async ({ page }) => {
+test('F2 deals a new game and Ctrl+Z takes a move back', { tag: '@once' }, async ({ page }) => {
   const first = await gameState(page)
   await drawCard(page)
   expect((await gameState(page)).waste).toHaveLength(1)
@@ -302,7 +242,7 @@ test('the tableau grows downwards without resizing the board', async ({ page }) 
   expect(bottom).toBeLessThanOrEqual(board.y + board.height + 1)
 })
 
-test('a card dealt back before its slide gets going still lands', async ({ page }) => {
+test('a card dealt back before its slide gets going still lands', { tag: '@once' }, async ({ page }) => {
   // Draw and deal again in one go, so the drawn card is sent back to the stock before its slide
   // to the waste has moved it at all. The browser cancels that slide with nothing to replace it.
   const stock = await pilePoint(page, 'stock')
